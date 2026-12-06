@@ -1,185 +1,230 @@
 import { PrismaClient } from "@prisma/client";
 import bcrypt from "bcryptjs";
+import { createHmac } from "crypto";
 
 const prisma = new PrismaClient();
 
-async function main() {
-  console.log("Seeding Sathi database with verified Bangladeshi travelers and trips...");
+function hashDoc(type: string, number: string) {
+  const secret =
+    process.env.KYC_HASH_SECRET ??
+    "dev-kyc-hash-secret-change-in-production-32bytes";
+  return createHmac("sha256", secret)
+    .update(`${type.toLowerCase()}:${number.replace(/\s+/g, "").toUpperCase()}`)
+    .digest("hex");
+}
 
-  // Clear existing
-  await prisma.reference.deleteMany();
-  await prisma.message.deleteMany();
+async function main() {
+  console.log("Seeding TripTrust (Sathi) Phase 1 data...");
+
+  // Clean existing tables in dependency order
+  await prisma.aiUsageLog.deleteMany();
+  await prisma.report.deleteMany();
+  await prisma.userReputation.deleteMany();
+  await prisma.tripRating.deleteMany();
+  await prisma.noticeEvent.deleteMany();
+  await prisma.lineItemPayment.deleteMany();
+  await prisma.paymentNotice.deleteMany();
+  await prisma.addRequest.deleteMany();
+  await prisma.lineItemComment.deleteMany();
+  await prisma.lineItemParticipation.deleteMany();
+  await prisma.lineItem.deleteMany();
   await prisma.joinRequest.deleteMany();
   await prisma.tripMember.deleteMany();
   await prisma.trip.deleteMany();
+  await prisma.kycSubmission.deleteMany();
   await prisma.user.deleteMany();
 
-  const passwordHash = await bcrypt.hash("sathi123", 10);
+  const userPassword = await bcrypt.hash("sathi123", 10);
+  const adminPassword = await bcrypt.hash("admin123", 10);
 
-  // 1. Create Users
   const tanvir = await prisma.user.create({
     data: {
-      name: "Tanvir Ahmed",
+      fullName: "Tanvir Ahmed",
       email: "tanvir@sathi.travel",
       phone: "+8801711000001",
-      password: passwordHash,
-      isVerified: true,
-      verifiedAt: new Date(),
-      bio: "Weekend backpacker, photographer, and tea enthusiast. Traveled to 42 districts of Bangladesh.",
+      phoneVerifiedAt: new Date(),
+      passwordHash: userPassword,
+      role: "user",
+      gender: "male",
+      kycStatus: "verified",
+      kycVerifiedAt: new Date(),
     },
   });
 
   const nusrat = await prisma.user.create({
     data: {
-      name: "Nusrat Jahan",
+      fullName: "Nusrat Jahan",
       email: "nusrat@sathi.travel",
       phone: "+8801711000002",
-      password: passwordHash,
-      isVerified: true,
-      verifiedAt: new Date(),
-      bio: "Remote UI designer. Loves workations by the sea and quiet resorts with good Wi-Fi.",
+      phoneVerifiedAt: new Date(),
+      passwordHash: userPassword,
+      role: "user",
+      gender: "female",
+      kycStatus: "verified",
+      kycVerifiedAt: new Date(),
     },
   });
 
   const rakib = await prisma.user.create({
     data: {
-      name: "Rakib Hassan",
+      fullName: "Rakib Hasan",
       email: "rakib@sathi.travel",
       phone: "+8801711000003",
-      password: passwordHash,
-      isVerified: true,
-      verifiedAt: new Date(),
-      bio: "Hiking and mountaineering enthusiast. Keokradong, Saka Haphong, and Ham Ham trekker.",
+      phoneVerifiedAt: new Date(),
+      passwordHash: userPassword,
+      role: "user",
+      gender: "male",
+      kycStatus: "unverified",
     },
   });
 
-  const sadia = await prisma.user.create({
+  const karim = await prisma.user.create({
     data: {
-      name: "Sadia Islam",
-      email: "sadia@sathi.travel",
+      fullName: "Karim Uddin",
+      email: "karim@sathi.travel",
       phone: "+8801711000004",
-      password: passwordHash,
-      isVerified: true,
-      verifiedAt: new Date(),
-      bio: "Student at DU. Exploring budget-friendly routes across Sylhet and Chittagong.",
+      phoneVerifiedAt: new Date(),
+      passwordHash: userPassword,
+      role: "user",
+      gender: "male",
+      kycStatus: "pending",
     },
   });
 
-  // 2. Create Trips
+  const admin = await prisma.user.create({
+    data: {
+      fullName: "Sathi Admin",
+      email: "admin@sathi.travel",
+      phone: "+8801711000099",
+      phoneVerifiedAt: new Date(),
+      passwordHash: adminPassword,
+      role: "admin",
+      gender: "prefer_not_to_say",
+      kycStatus: "verified",
+      kycVerifiedAt: new Date(),
+    },
+  });
+
+  // Reputation records
+  for (const u of [tanvir, nusrat, rakib, karim, admin]) {
+    await prisma.userReputation.create({
+      data: {
+        userId: u.id,
+        tripsCompleted: u.id === tanvir.id ? 4 : u.id === nusrat.id ? 2 : 0,
+        tripsHosted: u.id === tanvir.id ? 3 : u.id === nusrat.id ? 1 : 0,
+        avgRating: u.id === tanvir.id ? 4.85 : u.id === nusrat.id ? 4.9 : 0,
+      },
+    });
+  }
+
+  // Pending KYC submission for Karim so /admin/kyc has an item ready to review
+  await prisma.kycSubmission.create({
+    data: {
+      userId: karim.id,
+      documentType: "nid",
+      documentNumberHash: hashDoc("nid", "1995261234567"),
+      documentFrontUrl: "local://sample-nid-front.png",
+      documentBackUrl: "local://sample-nid-back.png",
+      selfieUrl: "local://sample-selfie.png",
+      status: "pending",
+    },
+  });
+
+  // Sample Trip 1: Sajek Valley (Published)
   const sajekTrip = await prisma.trip.create({
     data: {
-      title: "Weekend Cloud Camping at Sajek Valley",
-      destination: "Sajek Valley",
-      description: "Sharing a 4WD Chander Gari from Khagrachhari and splitting a wooden cottage at Konglak Para.",
-      startDate: new Date(Date.now() + 86400000 * 4),
-      endDate: new Date(Date.now() + 86400000 * 7),
-      budgetPerPerson: 5500,
-      maxGroupSize: 4,
-      pace: "MODERATE",
-      roomSharing: "FLEXIBLE",
-      hotelName: "Meghpunji Resort (Konglak Para)",
-      hotelAddress: "Ruilui Para, Sajek, Baghaichhari, Rangamati",
-      meetingPoint: "Khagrachhari Bus Stand (08:00 AM Friday)",
-      creatorId: tanvir.id,
-      members: {
-        create: [{ userId: tanvir.id }, { userId: rakib.id }],
-      },
+      hostId: tanvir.id,
+      title: "Sajek Valley & Konglak Hill Weekend",
+      destination: ["Khagrachari", "Sajek Valley"],
+      startDate: new Date("2026-12-18"),
+      endDate: new Date("2026-12-20"),
+      maxMembers: 8,
+      budgetMin: 5500,
+      budgetMax: 7000,
+      genderPreference: "mixed",
+      status: "published",
+      joinDeadline: new Date("2026-12-15T18:00:00Z"),
+      publishedAt: new Date(),
     },
   });
 
-  const coxsTrip = await prisma.trip.create({
-    data: {
-      title: "Cox's Bazar Workation & Sunset Strolls",
-      destination: "Cox's Bazar",
-      description: "Renting a 2-bedroom sea view apartment near Kolatoli. Need someone chill who works remotely.",
-      startDate: new Date(Date.now() + 86400000 * 10),
-      endDate: new Date(Date.now() + 86400000 * 14),
-      budgetPerPerson: 7000,
-      maxGroupSize: 3,
-      pace: "RELAXED",
-      roomSharing: "WILLING",
-      hotelName: "Sea Crown Suite",
-      hotelAddress: "Marine Drive Road, Kolatoli, Cox's Bazar",
-      meetingPoint: "Chittagong Railway Station",
-      creatorId: nusrat.id,
-      members: {
-        create: [{ userId: nusrat.id }],
-      },
-    },
+  await prisma.tripMember.create({
+    data: { tripId: sajekTrip.id, userId: tanvir.id, role: "host" },
   });
 
-  const srimangalTrip = await prisma.trip.create({
-    data: {
-      title: "Srimangal Tea Trails & Lawachara Forest Trek",
-      destination: "Srimangal",
-      description: "Cycling through tea gardens, tasting 7-layer tea, and early morning bird watching in Lawachara.",
-      startDate: new Date(Date.now() + 86400000 * 8),
-      endDate: new Date(Date.now() + 86400000 * 11),
-      budgetPerPerson: 4200,
-      maxGroupSize: 4,
-      pace: "ADVENTUROUS",
-      roomSharing: "FLEXIBLE",
-      hotelName: "Novem Eco Resort",
-      hotelAddress: "Bhuban, Radhanagar, Srimangal",
-      meetingPoint: "Kamalapur Railway Station (Upabon Express)",
-      creatorId: sadia.id,
-      members: {
-        create: [{ userId: sadia.id }, { userId: tanvir.id }],
-      },
-    },
-  });
-
-  // 3. Create Messages in Sajek group chat
-  await prisma.message.createMany({
+  await prisma.lineItem.createMany({
     data: [
       {
         tripId: sajekTrip.id,
-        userId: tanvir.id,
-        content: "Welcome everyone! Glad to have you onboard for Sajek.",
+        title: "Chander Gari (Khagrachari ↔ Sajek)",
+        description: "Reserved 4x4 jeep for 2 days",
+        category: "transport",
+        dayNumber: 1,
+        estimatedTotal: 9500,
+        status: "approved",
+        createdBy: tanvir.id,
+        approvedBy: tanvir.id,
       },
       {
         tripId: sajekTrip.id,
-        userId: rakib.id,
-        content: "Super excited! Should we book the non-AC or AC bus from Dhaka to Khagrachhari?",
-      },
-      {
-        tripId: sajekTrip.id,
-        userId: tanvir.id,
-        content: "Shanti Paribahan gets us there by 6 AM, which is perfect for catching the first army convoy at 10 AM.",
+        title: "Eco Cottage Stay (2 nights)",
+        description: "Shared wooden cottages on Ruilui Para",
+        category: "accommodation",
+        dayNumber: 1,
+        estimatedTotal: 12000,
+        status: "approved",
+        createdBy: tanvir.id,
+        approvedBy: tanvir.id,
       },
     ],
   });
 
-  // 4. Create Join Request
-  await prisma.joinRequest.create({
+  // Sample Trip 2: Cox's Bazar Women-Only (Forming)
+  const coxsTrip = await prisma.trip.create({
     data: {
-      tripId: sajekTrip.id,
-      userId: nusrat.id,
-      message: "Hey Tanvir! I have a Sony camera and would love to join for the sunrise shoot!",
-      status: "PENDING",
+      hostId: nusrat.id,
+      title: "Cox's Bazar & Marine Drive Escape",
+      destination: ["Cox's Bazar", "Inani Beach"],
+      startDate: new Date("2026-12-25"),
+      endDate: new Date("2026-12-28"),
+      maxMembers: 6,
+      budgetMin: 7000,
+      budgetMax: 9000,
+      genderPreference: "women_only",
+      status: "forming",
+      joinDeadline: new Date("2026-12-22T18:00:00Z"),
+      publishedAt: new Date(),
     },
   });
 
-  // 5. Create References
-  await prisma.reference.create({
+  await prisma.tripMember.create({
+    data: { tripId: coxsTrip.id, userId: nusrat.id, role: "host" },
+  });
+
+  await prisma.lineItem.create({
     data: {
-      tripId: srimangalTrip.id,
-      giverId: sadia.id,
-      receiverId: tanvir.id,
-      punctuality: 5,
-      communication: 5,
-      trustworthiness: 5,
-      overallRating: 5,
-      comment: "Tanvir was super organized, punctual at Sayedabad counter, and shared the resort bill transparently. 10/10 companion!",
+      tripId: coxsTrip.id,
+      title: "AC Bus Tickets (Dhaka ↔ Cox's Bazar)",
+      category: "transport",
+      dayNumber: 1,
+      estimatedTotal: 14400,
+      status: "approved",
+      createdBy: nusrat.id,
+      approvedBy: nusrat.id,
     },
   });
 
-  console.log("Seeding complete! Log in with: tanvir@sathi.travel / sathi123");
+  console.log("Seed completed:");
+  console.log("  Verified Host:     tanvir@sathi.travel / sathi123");
+  console.log("  Verified Traveler: nusrat@sathi.travel / sathi123");
+  console.log("  Unverified User:   rakib@sathi.travel  / sathi123");
+  console.log("  Pending KYC User:  karim@sathi.travel  / sathi123");
+  console.log("  Admin Reviewer:    admin@sathi.travel  / admin123");
 }
 
 main()
-  .catch((e) => {
-    console.error(e);
+  .catch((err) => {
+    console.error(err);
     process.exit(1);
   })
   .finally(async () => {

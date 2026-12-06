@@ -4,44 +4,73 @@ import bcrypt from "bcryptjs";
 
 export async function POST(req: NextRequest) {
   try {
-    const { name, email, password, phone } = await req.json();
+    const { fullName, name, email, password, phone, gender } = await req.json();
+    const resolvedName = (fullName || name || "").trim();
+    const normalizedEmail = (email || "").trim().toLowerCase();
+    const normalizedPhone = (phone || "").trim();
 
-    if (!name || !email || !password) {
+    if (!resolvedName || !normalizedEmail || !password || !normalizedPhone) {
       return NextResponse.json(
-        { error: "Name, email, and password are required" },
+        { error: "Full name, email, phone, and password are required" },
         { status: 400 }
       );
     }
 
-    // Check if user already exists
-    const existingUser = await prisma.user.findUnique({
-      where: { email },
+    const existing = await prisma.user.findFirst({
+      where: {
+        OR: [{ email: normalizedEmail }, { phone: normalizedPhone }],
+      },
+      select: { id: true, email: true, phone: true },
     });
 
-    if (existingUser) {
+    if (existing) {
       return NextResponse.json(
-        { error: "An account with this email already exists" },
+        {
+          error:
+            existing.email === normalizedEmail
+              ? "An account with this email already exists"
+              : "An account with this phone number already exists",
+        },
         { status: 409 }
       );
     }
 
-    // Hash password
-    const hashedPassword = await bcrypt.hash(password, 12);
+    const passwordHash = await bcrypt.hash(password, 12);
 
-    // Create user
-    const user = await prisma.user.create({
-      data: {
-        name,
-        email,
-        password: hashedPassword,
-        phone: phone || null,
-      },
+    const user = await prisma.$transaction(async (tx) => {
+      const created = await tx.user.create({
+        data: {
+          fullName: resolvedName,
+          email: normalizedEmail,
+          phone: normalizedPhone,
+          phoneVerifiedAt: new Date(), // Dev/Phase-1 OTP simulated; SMS provider wired in prod
+          passwordHash,
+          gender: ["male", "female", "other", "prefer_not_to_say"].includes(
+            gender
+          )
+            ? gender
+            : "prefer_not_to_say",
+          kycStatus: "unverified",
+        },
+        select: {
+          id: true,
+          fullName: true,
+          email: true,
+          kycStatus: true,
+        },
+      });
+
+      await tx.userReputation.create({
+        data: { userId: created.id },
+      });
+
+      return created;
     });
 
     return NextResponse.json(
       {
         message: "Account created successfully",
-        user: { id: user.id, name: user.name, email: user.email },
+        user,
       },
       { status: 201 }
     );

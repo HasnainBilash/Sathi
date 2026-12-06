@@ -1,5 +1,5 @@
-// Sathi — Verified Trip Partners for Bangladesh
-// Prisma Schema
+// TripTrust (Sathi) — Authoritative Prisma Schema
+// Matches docs/DATABASE_SCHEMA.md
 
 generator client {
   provider = "prisma-client-js"
@@ -10,165 +10,514 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
-// ─── Users ───────────────────────────────────────────────────────────
+// ─── Enums ───────────────────────────────────────────────────────────
+
+enum UserRole {
+  user
+  community_moderator
+  admin
+}
+
+enum Gender {
+  male
+  female
+  other
+  prefer_not_to_say
+}
+
+enum KycStatus {
+  unverified
+  pending
+  verified
+  rejected
+}
+
+enum SubscriptionTier {
+  free
+  plus
+  pro
+}
+
+enum DocumentType {
+  nid
+  passport
+}
+
+enum KycSubmissionStatus {
+  pending
+  approved
+  rejected
+}
+
+enum GenderPreference {
+  mixed
+  women_only
+  men_only
+}
+
+enum TripStatus {
+  draft
+  published
+  forming
+  locked
+  in_progress
+  completed
+  settled
+  cancelled
+  archived
+}
+
+enum TripMemberRole {
+  host
+  moderator
+  member
+}
+
+enum VoidReason {
+  kicked
+  left
+  departed_mid_trip
+}
+
+enum JoinRequestStatus {
+  pending
+  accepted
+  rejected
+  withdrawn
+}
+
+enum LineItemCategory {
+  transport
+  accommodation
+  food
+  activity
+  other
+}
+
+enum LineItemStatus {
+  proposed
+  approved
+  locked
+  cancelled
+  superseded
+}
+
+enum ParticipationMode {
+  share
+  individual
+}
+
+enum AddRequestStatus {
+  pending
+  approved
+  rejected
+}
+
+enum NoticeType {
+  expense
+  settlement
+}
+
+enum EvidenceType {
+  none
+  transaction_id
+  receipt_image
+  both
+}
+
+enum NoticeStatus {
+  pending
+  acknowledged
+  disputed
+  resolved
+  unresolved_recorded
+  withdrawn
+}
+
+enum NoticeEventType {
+  created
+  acknowledged
+  disputed
+  dispute_escalated
+  resolution_upheld
+  resolution_rejected
+  withdrawn
+  auto_acknowledged
+  auto_expired
+}
+
+enum ReportTargetType {
+  user
+  trip
+  payment_notice
+}
+
+enum ReportStatus {
+  pending
+  reviewed
+  actioned
+  dismissed
+}
+
+enum AiAction {
+  generate_plan
+  chat_edit
+}
+
+// ─── Core & Identity ─────────────────────────────────────────────────
+
 model User {
-  id            String    @id @default(cuid())
-  name          String
-  email         String    @unique
-  phone         String?   @unique
-  password      String
-  image         String?
-  bio           String?
-
-  // Verification
-  isVerified    Boolean   @default(false)
-  verifiedAt    DateTime?
-
-  createdAt     DateTime  @default(now())
-  updatedAt     DateTime  @updatedAt
+  id               String           @id @default(uuid()) @db.Uuid
+  fullName         String           @map("full_name")
+  email            String           @unique
+  phone            String           @unique
+  phoneVerifiedAt  DateTime?        @map("phone_verified_at") @db.Timestamptz
+  passwordHash     String           @map("password_hash")
+  role             UserRole         @default(user)
+  gender           Gender           @default(prefer_not_to_say)
+  kycStatus        KycStatus        @default(unverified) @map("kyc_status")
+  kycVerifiedAt    DateTime?        @map("kyc_verified_at") @db.Timestamptz
+  subscriptionTier SubscriptionTier @default(free) @map("subscription_tier")
+  emergencyContact Json?            @map("emergency_contact")
+  suspendedAt      DateTime?        @map("suspended_at") @db.Timestamptz
+  bannedAt         DateTime?        @map("banned_at") @db.Timestamptz
+  createdAt        DateTime         @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt        DateTime         @updatedAt @map("updated_at") @db.Timestamptz
 
   // Relations
-  trips         Trip[]          @relation("TripCreator")
-  joinRequests  JoinRequest[]
-  messages      Message[]
-  givenRefs     Reference[]     @relation("ReferenceGiver")
-  receivedRefs  Reference[]     @relation("ReferenceReceiver")
-  tripMembers   TripMember[]
+  kycSubmissions         KycSubmission[]         @relation("UserKycSubmissions")
+  reviewedKycSubmissions KycSubmission[]         @relation("AdminKycReviewer")
+  hostedTrips            Trip[]                  @relation("TripHost")
+  tripMemberships        TripMember[]
+  joinRequests           JoinRequest[]           @relation("JoinRequester")
+  respondedJoinRequests  JoinRequest[]           @relation("JoinResponder")
+  createdLineItems       LineItem[]              @relation("LineItemCreator")
+  approvedLineItems      LineItem[]              @relation("LineItemApprover")
+  participations         LineItemParticipation[]
+  lineItemComments       LineItemComment[]
+  requestedAddRequests   AddRequest[]            @relation("AddRequestCreator")
+  respondedAddRequests   AddRequest[]            @relation("AddRequestResponder")
+  paidNotices            PaymentNotice[]         @relation("NoticePayer")
+  receivedSettlements    PaymentNotice[]         @relation("SettlementRecipient")
+  noticeEvents           NoticeEvent[]
+  givenRatings           TripRating[]            @relation("RatingGiver")
+  receivedRatings        TripRating[]            @relation("RatingReceiver")
+  reputation             UserReputation?
+  filedReports           Report[]                @relation("ReportCreator")
+  reviewedReports        Report[]                @relation("ReportReviewer")
+  aiUsageLogs            AiUsageLog[]
 
   @@map("users")
 }
 
-// ─── Trips ───────────────────────────────────────────────────────────
+model KycSubmission {
+  id                      String              @id @default(uuid()) @db.Uuid
+  userId                  String              @map("user_id") @db.Uuid
+  documentType            DocumentType        @map("document_type")
+  documentNumberHash      String              @map("document_number_hash")
+  documentNumberEncrypted Bytes?              @map("document_number_encrypted")
+  documentFrontUrl        String?             @map("document_front_url")
+  documentBackUrl         String?             @map("document_back_url")
+  selfieUrl               String?             @map("selfie_url")
+  status                  KycSubmissionStatus @default(pending)
+  reviewedBy              String?             @map("reviewed_by") @db.Uuid
+  reviewedAt              DateTime?           @map("reviewed_at") @db.Timestamptz
+  rejectionReason         String?             @map("rejection_reason")
+  purgedAt                DateTime?           @map("purged_at") @db.Timestamptz
+  createdAt               DateTime            @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt               DateTime            @updatedAt @map("updated_at") @db.Timestamptz
+
+  user     User  @relation("UserKycSubmissions", fields: [userId], references: [id], onDelete: Cascade)
+  reviewer User? @relation("AdminKycReviewer", fields: [reviewedBy], references: [id])
+
+  @@index([documentNumberHash])
+  @@index([status])
+  @@map("kyc_submissions")
+}
+
 model Trip {
-  id              String    @id @default(cuid())
-  title           String
-  destination     String
-  description     String?
-  startDate       DateTime
-  endDate         DateTime
-  budgetPerPerson Float
-  maxGroupSize    Int       @default(5)
-  pace            TripPace  @default(MODERATE)
-  roomSharing     RoomSharing @default(FLEXIBLE)
-  status          TripStatus @default(OPEN)
+  id                      String           @id @default(uuid()) @db.Uuid
+  hostId                  String           @map("host_id") @db.Uuid
+  organizationId          String?          @map("organization_id") @db.Uuid
+  title                   String
+  destination             Json
+  startDate               DateTime         @map("start_date") @db.Date
+  endDate                 DateTime         @map("end_date") @db.Date
+  maxMembers              Int?             @map("max_members")
+  budgetMin               Decimal?         @map("budget_min") @db.Decimal(12, 2)
+  budgetMax               Decimal?         @map("budget_max") @db.Decimal(12, 2)
+  genderPreference        GenderPreference @default(mixed) @map("gender_preference")
+  status                  TripStatus       @default(draft)
+  joinDeadline            DateTime         @map("join_deadline") @db.Timestamptz
+  paymentAckDeadlineHours Int              @default(48) @map("payment_ack_deadline_hours")
+  publishedAt             DateTime?        @map("published_at") @db.Timestamptz
+  lockedAt                DateTime?        @map("locked_at") @db.Timestamptz
+  completedAt             DateTime?        @map("completed_at") @db.Timestamptz
+  cancelledAt             DateTime?        @map("cancelled_at") @db.Timestamptz
+  cancellationReason      String?          @map("cancellation_reason")
+  createdAt               DateTime         @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt               DateTime         @updatedAt @map("updated_at") @db.Timestamptz
 
-  // Hidden info (visible only to approved members)
-  hotelName       String?
-  hotelAddress    String?
-  meetingPoint    String?
+  host           User            @relation("TripHost", fields: [hostId], references: [id])
+  members        TripMember[]
+  joinRequests   JoinRequest[]
+  lineItems      LineItem[]
+  addRequests    AddRequest[]
+  paymentNotices PaymentNotice[]
+  ratings        TripRating[]
+  aiUsageLogs    AiUsageLog[]
 
-  // Detailed Cost Breakdown JSON (name, category, amount, isShared, notes)
-  costBreakdown   String?   @db.Text
-
-  createdAt       DateTime  @default(now())
-  updatedAt       DateTime  @updatedAt
-
-  // Relations
-  creatorId       String
-  creator         User      @relation("TripCreator", fields: [creatorId], references: [id])
-  joinRequests    JoinRequest[]
-  members         TripMember[]
-  messages        Message[]
-  references      Reference[]
-
+  @@index([status])
   @@map("trips")
 }
 
-enum TripPace {
-  RELAXED
-  MODERATE
-  ADVENTUROUS
-}
-
-enum RoomSharing {
-  WILLING
-  NOT_WILLING
-  FLEXIBLE
-}
-
-enum TripStatus {
-  OPEN
-  FULL
-  IN_PROGRESS
-  COMPLETED
-  CANCELLED
-}
-
-// ─── Trip Members ────────────────────────────────────────────────────
 model TripMember {
-  id        String   @id @default(cuid())
-  tripId    String
-  userId    String
-  joinedAt  DateTime @default(now())
+  id         String         @id @default(uuid()) @db.Uuid
+  tripId     String         @map("trip_id") @db.Uuid
+  userId     String         @map("user_id") @db.Uuid
+  role       TripMemberRole @default(member)
+  joinedAt   DateTime       @default(now()) @map("joined_at") @db.Timestamptz
+  voidedAt   DateTime?      @map("voided_at") @db.Timestamptz
+  voidReason VoidReason?    @map("void_reason")
+  createdAt  DateTime       @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt  DateTime       @updatedAt @map("updated_at") @db.Timestamptz
 
-  trip      Trip     @relation(fields: [tripId], references: [id], onDelete: Cascade)
-  user      User     @relation(fields: [userId], references: [id])
+  trip Trip @relation(fields: [tripId], references: [id], onDelete: Cascade)
+  user User @relation(fields: [userId], references: [id])
 
   @@unique([tripId, userId])
   @@map("trip_members")
 }
 
-// ─── Join Requests ───────────────────────────────────────────────────
 model JoinRequest {
-  id        String        @id @default(cuid())
-  message   String?
-  status    RequestStatus @default(PENDING)
+  id           String            @id @default(uuid()) @db.Uuid
+  tripId       String            @map("trip_id") @db.Uuid
+  userId       String            @map("user_id") @db.Uuid
+  introMessage String?           @map("intro_message")
+  status       JoinRequestStatus @default(pending)
+  respondedAt  DateTime?         @map("responded_at") @db.Timestamptz
+  respondedBy  String?           @map("responded_by") @db.Uuid
+  createdAt    DateTime          @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt    DateTime          @updatedAt @map("updated_at") @db.Timestamptz
 
-  createdAt DateTime      @default(now())
-  updatedAt DateTime      @updatedAt
+  trip      Trip  @relation(fields: [tripId], references: [id], onDelete: Cascade)
+  user      User  @relation("JoinRequester", fields: [userId], references: [id])
+  responder User? @relation("JoinResponder", fields: [respondedBy], references: [id])
 
-  tripId    String
-  userId    String
-
-  trip      Trip          @relation(fields: [tripId], references: [id], onDelete: Cascade)
-  user      User          @relation(fields: [userId], references: [id])
-
-  @@unique([tripId, userId])
   @@map("join_requests")
 }
 
-enum RequestStatus {
-  PENDING
-  ACCEPTED
-  DECLINED
+// ─── Collaborative Planning ──────────────────────────────────────────
+
+model LineItem {
+  id             String           @id @default(uuid()) @db.Uuid
+  tripId         String           @map("trip_id") @db.Uuid
+  title          String
+  description    String?
+  category       LineItemCategory
+  dayNumber      Int?             @map("day_number")
+  estimatedTotal Decimal          @map("estimated_total") @db.Decimal(12, 2)
+  actualTotal    Decimal?         @map("actual_total") @db.Decimal(12, 2)
+  currency       String           @default("BDT") @db.Char(3)
+  version        Int              @default(1)
+  supersedesId   String?          @map("supersedes_id") @db.Uuid
+  status         LineItemStatus   @default(proposed)
+  createdBy      String           @map("created_by") @db.Uuid
+  approvedBy     String?          @map("approved_by") @db.Uuid
+  createdAt      DateTime         @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt      DateTime         @updatedAt @map("updated_at") @db.Timestamptz
+
+  trip           Trip                    @relation(fields: [tripId], references: [id], onDelete: Cascade)
+  supersedes     LineItem?               @relation("LineItemVersion", fields: [supersedesId], references: [id])
+  supersededBy   LineItem[]              @relation("LineItemVersion")
+  creator        User                    @relation("LineItemCreator", fields: [createdBy], references: [id])
+  approver       User?                   @relation("LineItemApprover", fields: [approvedBy], references: [id])
+  participations LineItemParticipation[]
+  payments       LineItemPayment[]
+  comments       LineItemComment[]
+  addRequests    AddRequest[]
+
+  @@map("line_items")
 }
 
-// ─── Messages (Group Chat) ──────────────────────────────────────────
-model Message {
-  id        String   @id @default(cuid())
-  content   String
-  createdAt DateTime @default(now())
+model LineItemParticipation {
+  id               String            @id @default(uuid()) @db.Uuid
+  lineItemId       String            @map("line_item_id") @db.Uuid
+  userId           String            @map("user_id") @db.Uuid
+  mode             ParticipationMode
+  individualBudget Decimal?          @map("individual_budget") @db.Decimal(12, 2)
+  votedAt          DateTime          @default(now()) @map("voted_at") @db.Timestamptz
+  voidedAt         DateTime?         @map("voided_at") @db.Timestamptz
+  createdAt        DateTime          @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt        DateTime          @updatedAt @map("updated_at") @db.Timestamptz
 
-  tripId    String
-  userId    String
+  lineItem LineItem @relation(fields: [lineItemId], references: [id], onDelete: Cascade)
+  user     User     @relation(fields: [userId], references: [id])
 
-  trip      Trip     @relation(fields: [tripId], references: [id], onDelete: Cascade)
-  user      User     @relation(fields: [userId], references: [id])
-
-  @@map("messages")
+  @@index([lineItemId, userId])
+  @@map("line_item_participation")
 }
 
-// ─── Post-Trip References ───────────────────────────────────────────
-model Reference {
-  id              String   @id @default(cuid())
+model LineItemPayment {
+  id              String   @id @default(uuid()) @db.Uuid
+  lineItemId      String   @map("line_item_id") @db.Uuid
+  noticeId        String   @map("notice_id") @db.Uuid
+  allocatedAmount Decimal  @map("allocated_amount") @db.Decimal(12, 2)
+  createdAt       DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt       DateTime @updatedAt @map("updated_at") @db.Timestamptz
 
-  // Ratings (1-5)
-  punctuality     Int
-  communication   Int
-  trustworthiness Int
-  overallRating   Int
-  comment         String?
+  lineItem LineItem      @relation(fields: [lineItemId], references: [id], onDelete: Cascade)
+  notice   PaymentNotice @relation(fields: [noticeId], references: [id], onDelete: Cascade)
 
-  createdAt       DateTime @default(now())
+  @@map("line_item_payments")
+}
 
-  tripId          String
-  giverId         String
-  receiverId      String
+model LineItemComment {
+  id         String   @id @default(uuid()) @db.Uuid
+  lineItemId String   @map("line_item_id") @db.Uuid
+  userId     String   @map("user_id") @db.Uuid
+  body       String
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt  DateTime @updatedAt @map("updated_at") @db.Timestamptz
 
-  trip            Trip     @relation(fields: [tripId], references: [id], onDelete: Cascade)
-  giver           User     @relation("ReferenceGiver", fields: [giverId], references: [id])
-  receiver        User     @relation("ReferenceReceiver", fields: [receiverId], references: [id])
+  lineItem LineItem @relation(fields: [lineItemId], references: [id], onDelete: Cascade)
+  user     User     @relation(fields: [userId], references: [id])
 
-  @@unique([tripId, giverId, receiverId])
-  @@map("references")
+  @@map("line_item_comments")
+}
+
+model AddRequest {
+  id          String           @id @default(uuid()) @db.Uuid
+  tripId      String           @map("trip_id") @db.Uuid
+  requestedBy String           @map("requested_by") @db.Uuid
+  lineItemId  String?          @map("line_item_id") @db.Uuid
+  payload     Json
+  status      AddRequestStatus @default(pending)
+  respondedBy String?          @map("responded_by") @db.Uuid
+  respondedAt DateTime?        @map("responded_at") @db.Timestamptz
+  createdAt   DateTime         @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt   DateTime         @updatedAt @map("updated_at") @db.Timestamptz
+
+  trip      Trip      @relation(fields: [tripId], references: [id], onDelete: Cascade)
+  requester User      @relation("AddRequestCreator", fields: [requestedBy], references: [id])
+  lineItem  LineItem? @relation(fields: [lineItemId], references: [id])
+  responder User?     @relation("AddRequestResponder", fields: [respondedBy], references: [id])
+
+  @@map("add_requests")
+}
+
+// ─── Financial Ledger (Append-Only) ──────────────────────────────────
+
+model PaymentNotice {
+  id            String       @id @default(uuid()) @db.Uuid
+  tripId        String       @map("trip_id") @db.Uuid
+  noticeType    NoticeType   @default(expense) @map("notice_type")
+  payerId       String       @map("payer_id") @db.Uuid
+  recipientId   String?      @map("recipient_id") @db.Uuid
+  amount        Decimal      @db.Decimal(12, 2)
+  currency      String       @default("BDT") @db.Char(3)
+  paidAt        DateTime     @map("paid_at") @db.Timestamptz
+  evidenceType  EvidenceType @default(none) @map("evidence_type")
+  transactionId String?      @map("transaction_id")
+  receiptUrl    String?      @map("receipt_url")
+  note          String?
+  status        NoticeStatus @default(pending)
+  deadlineAt    DateTime     @map("deadline_at") @db.Timestamptz
+  createdAt     DateTime     @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt     DateTime     @updatedAt @map("updated_at") @db.Timestamptz
+
+  trip             Trip              @relation(fields: [tripId], references: [id], onDelete: Cascade)
+  payer            User              @relation("NoticePayer", fields: [payerId], references: [id])
+  recipient        User?             @relation("SettlementRecipient", fields: [recipientId], references: [id])
+  lineItemPayments LineItemPayment[]
+  events           NoticeEvent[]
+
+  @@index([tripId, status])
+  @@map("payment_notices")
+}
+
+model NoticeEvent {
+  id        String          @id @default(uuid()) @db.Uuid
+  noticeId  String          @map("notice_id") @db.Uuid
+  actorId   String?         @map("actor_id") @db.Uuid
+  eventType NoticeEventType @map("event_type")
+  note      String?
+  createdAt DateTime        @default(now()) @map("created_at") @db.Timestamptz
+
+  notice PaymentNotice @relation(fields: [noticeId], references: [id], onDelete: Cascade)
+  actor  User?         @relation(fields: [actorId], references: [id])
+
+  @@index([noticeId, createdAt])
+  @@map("notice_events")
+}
+
+// ─── Reputation, Safety & AI ─────────────────────────────────────────
+
+model TripRating {
+  id            String   @id @default(uuid()) @db.Uuid
+  tripId        String   @map("trip_id") @db.Uuid
+  raterId       String   @map("rater_id") @db.Uuid
+  rateeId       String   @map("ratee_id") @db.Uuid
+  reliability   Int      @db.SmallInt
+  communication Int      @db.SmallInt
+  punctuality   Int      @db.SmallInt
+  overall       Int      @db.SmallInt
+  note          String?
+  submittedAt   DateTime @default(now()) @map("submitted_at") @db.Timestamptz
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt     DateTime @updatedAt @map("updated_at") @db.Timestamptz
+
+  trip  Trip @relation(fields: [tripId], references: [id], onDelete: Cascade)
+  rater User @relation("RatingGiver", fields: [raterId], references: [id])
+  ratee User @relation("RatingReceiver", fields: [rateeId], references: [id])
+
+  @@unique([tripId, raterId, rateeId])
+  @@map("trip_ratings")
+}
+
+model UserReputation {
+  userId                 String   @id @map("user_id") @db.Uuid
+  tripsCompleted         Int      @default(0) @map("trips_completed")
+  tripsHosted            Int      @default(0) @map("trips_hosted")
+  tripsCancelledAsHost   Int      @default(0) @map("trips_cancelled_as_host")
+  avgRating              Decimal  @default(0) @map("avg_rating") @db.Decimal(3, 2)
+  disputesLostAsPayer    Int      @default(0) @map("disputes_lost_as_payer")
+  disputesLostAsDisputer Int      @default(0) @map("disputes_lost_as_disputer")
+  lastComputedAt         DateTime @default(now()) @map("last_computed_at") @db.Timestamptz
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("user_reputation")
+}
+
+model Report {
+  id         String           @id @default(uuid()) @db.Uuid
+  reporterId String           @map("reporter_id") @db.Uuid
+  targetType ReportTargetType @map("target_type")
+  targetId   String           @map("target_id") @db.Uuid
+  reason     String
+  status     ReportStatus     @default(pending)
+  reviewedBy String?          @map("reviewed_by") @db.Uuid
+  reviewedAt DateTime?        @map("reviewed_at") @db.Timestamptz
+  createdAt  DateTime         @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt  DateTime         @updatedAt @map("updated_at") @db.Timestamptz
+
+  reporter User  @relation("ReportCreator", fields: [reporterId], references: [id])
+  reviewer User? @relation("ReportReviewer", fields: [reviewedBy], references: [id])
+
+  @@map("reports")
+}
+
+model AiUsageLog {
+  id         String   @id @default(uuid()) @db.Uuid
+  userId     String   @map("user_id") @db.Uuid
+  tripId     String?  @map("trip_id") @db.Uuid
+  action     AiAction
+  tokensUsed Int      @map("tokens_used")
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  user User  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  trip Trip? @relation(fields: [tripId], references: [id], onDelete: SetNull)
+
+  @@map("ai_usage_logs")
 }

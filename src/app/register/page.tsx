@@ -112,7 +112,7 @@ export default function RegisterPage() {
 
             <div>
               <label className="block text-xs font-bold uppercase tracking-wider text-stone-600 mb-1.5">
-                Phone Number <span className="text-stone-400 font-normal lowercase">(optional)</span>
+                Phone Number (OTP)
               </label>
               <input
                 type="tel"
@@ -120,7 +120,8 @@ export default function RegisterPage() {
                 value={form.phone}
                 onChange={handleChange}
                 className="w-full px-4 py-3 bg-stone-50 border border-stone-200 rounded-xl focus:bg-white focus:ring-2 focus:ring-[#155e39]/20 focus:border-[#155e39] outline-none transition text-stone-900 text-sm font-medium"
-                placeholder="+880 1700 000000"
+                placeholder="+8801700000000"
+                required
               />
             </div>
 

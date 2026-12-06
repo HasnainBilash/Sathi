@@ -75,12 +75,25 @@ export default function Navbar() {
               </Link>
             )}
 
+            {session?.user?.role === "admin" && (
+              <Link
+                href="/admin/kyc"
+                className="px-3.5 py-2 rounded-full text-xs font-bold text-amber-800 bg-amber-50 hover:bg-amber-100 border border-amber-200 transition"
+              >
+                Admin KYC
+              </Link>
+            )}
+
             <Link
               href="/verify"
               className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full text-xs font-semibold text-[#155e39] bg-stone-100 hover:bg-stone-200/70 border border-stone-200 transition"
             >
               <ShieldCheck size={14} className="text-[#155e39]" />
-              NID Verify
+              {session?.user?.kycStatus === "verified"
+                ? "ID Reviewed"
+                : session?.user?.kycStatus === "pending"
+                  ? "KYC Pending"
+                  : "Verify ID"}
             </Link>
 
             {session ? (

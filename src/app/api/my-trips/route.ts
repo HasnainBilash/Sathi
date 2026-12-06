@@ -1,91 +1,24 @@
-import { NextRequest, NextResponse } from "next/server";
+import { NextResponse } from "next/server";
+import { requireSessionUser } from "@/lib/auth/guards";
 import { prisma } from "@/lib/prisma";
-import { auth } from "@/lib/auth";
 
-export const dynamic = "force-dynamic";
+export async function GET() {
+  const { error, user } = await requireSessionUser();
+  if (error || !user) return error!;
 
-// GET /api/my-trips — get current user's hosted trips, joined trips, and sent join requests
-export async function GET(req: NextRequest) {
-  try {
-    const session = await auth();
-    if (!session?.user?.id) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-    }
+  const hostedTrips = await prisma.trip.findMany({
+    where: { hostId: user.id },
+    orderBy: { createdAt: "desc" },
+  });
 
-    const userId = session.user.id;
+  const memberships = await prisma.tripMember.findMany({
+    where: { userId: user.id, voidedAt: null, trip: { hostId: { not: user.id } } },
+    include: { trip: true },
+    orderBy: { joinedAt: "desc" },
+  });
 
-    // 1. Trips created/hosted by this user
-    const hostedTrips = await prisma.trip.findMany({
-      where: { creatorId: userId },
-      include: {
-        creator: {
-          select: { id: true, name: true, image: true, isVerified: true },
-        },
-        members: {
-          include: {
-            user: { select: { id: true, name: true, image: true, isVerified: true } },
-          },
-        },
-        joinRequests: {
-          where: { status: "PENDING" },
-          include: {
-            user: { select: { id: true, name: true, image: true, isVerified: true } },
-          },
-        },
-        _count: { select: { members: true, joinRequests: true, messages: true } },
-      },
-      orderBy: { createdAt: "desc" },
-    });
-
-    // 2. Trips joined by this user (where user is not the creator)
-    const joinedMemberships = await prisma.tripMember.findMany({
-      where: {
-        userId,
-        trip: { creatorId: { not: userId } },
-      },
-      include: {
-        trip: {
-          include: {
-            creator: {
-              select: { id: true, name: true, image: true, isVerified: true },
-            },
-            members: {
-              include: {
-                user: { select: { id: true, name: true, image: true, isVerified: true } },
-              },
-            },
-            _count: { select: { members: true, messages: true } },
-          },
-        },
-      },
-      orderBy: { joinedAt: "desc" },
-    });
-
-    const joinedTrips = joinedMemberships.map((m) => m.trip);
-
-    // 3. Sent join requests waiting for host response
-    const sentRequests = await prisma.joinRequest.findMany({
-      where: { userId },
-      include: {
-        trip: {
-          include: {
-            creator: {
-              select: { id: true, name: true, image: true, isVerified: true },
-            },
-            _count: { select: { members: true } },
-          },
-        },
-      },
-      orderBy: { createdAt: "desc" },
-    });
-
-    return NextResponse.json({
-      hostedTrips,
-      joinedTrips,
-      sentRequests,
-    });
-  } catch (error) {
-    console.error("Error fetching user trips:", error);
-    return NextResponse.json({ error: "Failed to fetch your trips" }, { status: 500 });
-  }
+  return NextResponse.json({
+    hostedTrips,
+    joinedTrips: memberships.map((m) => m.trip),
+  });
 }

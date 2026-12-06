@@ -1,0 +1,123 @@
+# Phased Implementation Plan — TripTrust (Sathi)
+
+> **Last Updated:** 2026-12-06  
+> **Workflow Rule:** After each phase is built and passes automated checks (`tsc`, `lint`, `build`, unit tests), you will receive a **step-by-step manual verification checklist**. Once you confirm everything works and give the green light, we commit & push to GitHub before starting the next phase.
+
+---
+
+## Phase Overview
+
+| Phase | Focus | Key Deliverables |
+|---|---|---|
+| **Phase 1** | Schema, Auth, Manual KYC & Admin Queue | New Prisma schema, seed data, keyed HMAC + encryption helpers, `/verify`, `/admin/kyc`, browse-only gate |
+| **Phase 2** | Trip Lifecycle, Discovery & Join Flow | 3-step trip creation, discovery filters, `DRAFT→PUBLISHED→FORMING→LOCKED` state machine, join requests, kick/leave, manifest |
+| **Phase 3** | Collaborative Planning & Cost Engine | Versioned `line_items`, `add_requests`, `line_item_comments`, `share`/`individual` voting, deterministic Taka rounding, savings card |
+| **Phase 4** | Payment Ledger, Disputes & Settlement | `payment_notices`, immutable `notice_events`, 2/3 quorum + 48h timer, dispute resolution + admin escalation, greedy settlement |
+| **Phase 5** | Reputation, Ratings, Safety & Cron Jobs | 7-day post-trip ratings, `user_reputation`, `reports` queue, hourly/daily cron endpoints, KYC retention purge |
+| **Phase 6** | AI Itinerary Planner & Monetization | Host-only AI planner with confidence indicators, outdated-price flagging, `ai_usage_logs`, subscription tier gates |
+
+---
+
+## Phase 1: Database Foundation, Auth, Manual KYC & Browse-Only Gate
+
+### Scope
+- Replace prototype `prisma/schema.prisma` with the full TripTrust schema (`docs/DATABASE_SCHEMA.md`) and update `prisma/seed.ts` with verified, unverified, and admin accounts.
+- Implement `src/lib/crypto/kyc.ts` (HMAC-SHA256 keyed hash + AES-256-GCM encryption) and private file upload adapter.
+- Build `/verify` submission flow (NID/passport + selfie + phone OTP).
+- Build `/admin/kyc` review queue (approve/reject with reason, duplicate hash check).
+- Enforce browse-only mode for unverified users across `/trips` and API routes.
+
+### User Verification Gate (After Phase 1 Build)
+1. **Unverified Browse Check:** Log in as an unverified user → go to `/trips` → verify you see the preview banner and trip cards, and clicking "Post Trip" or "Request to Join" redirects/prompts you to `/verify`.
+2. **KYC Submission:** Go to `/verify` → upload ID front/back + selfie + NID number → submit → confirm status shows `pending`.
+3. **Admin Review:** Log in as admin → go to `/admin/kyc` → review the pending submission → click **Approve** → verify the user now shows the **"ID Reviewed"** badge and can access `/trips/new`.
+4. **Duplicate Check:** Try submitting the same NID number on a second account → verify it is blocked.
+5. **Green Light:** Confirm → commit & push Phase 1 to GitHub.
+
+---
+
+## Phase 2: Trip Lifecycle, Discovery & Join Requests
+
+### Scope
+- Build `/trips` discovery board with filters (destination, dates, budget range, gender preference, host rating).
+- Build `/trips/new` (Step 1 Basic Info → `DRAFT`, Step 3 Deadlines → `PUBLISHED`).
+- Implement trip state machine (`src/lib/trips/stateMachine.ts`) with `$transaction` guards for `publish`, `lock` (including `join_deadline` deadlock guard), `start`, `complete`, `cancel`.
+- Build Join Request flow (requester intro + host view of requester reputation + accept/reject) and member management (promote/demote moderator, kick, leave, `departed_mid_trip`).
+- Build shareable **Trip Manifest** (`/trips/[id]/manifest`) generated at `LOCKED`.
+
+### User Verification Gate (After Phase 2 Build)
+1. **Create & Publish:** As a verified host, go to `/trips/new` → fill basic info → add 1 placeholder item → click **Publish** → verify trip appears on `/trips`.
+2. **Filter Discovery:** On `/trips`, test gender filter (`women_only` / `mixed`) and destination search.
+3. **Join Request:** As a second verified user, open the trip → click **Request to Join** with an intro message → switch to host → accept the request → verify trip transitions from `PUBLISHED` to `FORMING`.
+4. **Manifest & Cancel:** Test locking the trip and viewing `/trips/[id]/manifest`, and test cancelling a `PUBLISHED` trip.
+5. **Green Light:** Confirm → commit & push Phase 2 to GitHub.
+
+---
+
+## Phase 3: Collaborative Planning & Deterministic Cost Engine
+
+### Scope
+- Build pure, unit-tested cost & rounding engine (`src/lib/ledger/costs.ts`) with Vitest tests.
+- Build **Plan & Costs** tab on `/trips/[id]`:
+  - Host/Mod CRUD for `line_items` with `version` history (*who changed what, when*).
+  - Member `add_requests` (propose new/edited item → host/mod approve or reject) and `line_item_comments`.
+  - `share` vs. `individual` (+ `individual_budget`) voting per member.
+  - Lock guard: block `FORMING → LOCKED` if any active member has unvoted approved items.
+  - Live **Savings Card** (2 numbers + 1 dynamic sentence) and deterministic Taka rounding display.
+
+### User Verification Gate (After Phase 3 Build)
+1. **Versioning:** As host, add a line item (e.g., Chander Gari ৳10,000) → edit it to ৳10,001 → open Edit History and verify v1 is preserved as `superseded`.
+2. **Voting & Rounding:** With 3 members (2 `share`, 1 `individual` with ৳1,500), verify the 2 sharers split ৳10,001 deterministically (earliest-joined gets `৳5,001`, second gets `৳5,000`).
+3. **Add-Request & Lock Guard:** Leave 1 item unvoted by a member → try to click **Lock Roster** → verify it blocks and shows who hasn't voted. Submit an `add_request` as a member → approve as host.
+4. **Green Light:** Confirm → commit & push Phase 3 to GitHub.
+
+---
+
+## Phase 4: Payment Ledger, Disputes & Settlement
+
+### Scope
+- Build pure, unit-tested settlement engine (`src/lib/ledger/settlement.ts`) with greedy minimum-transaction matching and zero-sum assertion.
+- Build **Ledger & Settlement** tab on `/trips/[id]`:
+  - Create `expense` notices linked to `line_items` (`line_item_payments`) with TrxID/receipt upload.
+  - Concurrency-safe (`SELECT ... FOR UPDATE`) event endpoint for `acknowledged`, `disputed` (note required), `withdrawn`, `resolution_upheld`, `resolution_rejected`.
+  - 2/3 quorum logic + mid-trip offline deadline extension (`trip.end_date + 48h`).
+  - Conflict-of-interest escalation to `/admin/disputes` when host is payer or disputer.
+  - Settlement instructions UI + `settlement` notice flow ("I paid Ahmed" → Ahmed acknowledges).
+
+### User Verification Gate (After Phase 4 Build)
+1. **Expense & Quorum:** In a 3-member `LOCKED` trip, Member A logs a ৳6,000 hotel payment → Member B acknowledges → verify it reaches `acknowledged` (2/3 met or all acked).
+2. **Dispute & Escalation:** Member B logs a payment → Member C disputes with a note → Host resolves (`resolution_upheld`). Then Host logs a payment → Member B disputes → verify it auto-escalates to `/admin/disputes` (Host cannot self-resolve).
+3. **Settlement Loop:** Complete the trip → verify "Who owes whom" shows exact `৳` transfers summing to zero → debtor logs a `settlement` notice → creditor acknowledges.
+4. **Green Light:** Confirm → commit & push Phase 4 to GitHub.
+
+---
+
+## Phase 5: Reputation, Ratings, Safety Reports & Cron Jobs
+
+### Scope
+- Build 7-day post-trip rating form (`reliability`, `communication`, `punctuality`, `overall`) hidden until window closes or all members submit.
+- Build `user_reputation` recomputation and public/host-only profile views (`/profile`, `/users/[id]`) including the `unresolved_recorded` Audit View.
+- Build **Report** button on users/trips/notices + `/admin/reports` queue.
+- Implement `/api/cron/hourly-notices` (2/3 quorum auto-ack & expiry) and `/api/cron/daily-maintenance` (trip auto-transitions, reputation recompute, 90-day archive, 30-day KYC retention purge, nightly ledger reconciliation).
+
+### User Verification Gate (After Phase 5 Build)
+1. **Ratings:** On a `COMPLETED` trip, submit ratings from all members → verify averages appear on `/users/[id]` only after all submit (or window closes).
+2. **Reputation & Audit View:** Verify `disputes_lost_as_payer` / `disputes_lost_as_disputer` and `unresolved_recorded` audit timelines render accurately on profile.
+3. **Cron Simulation:** Trigger `/api/cron/hourly-notices` with `CRON_SECRET` on a past-deadline notice → verify `auto_acknowledged` (if ≥2/3 acked) or `auto_expired` (`unresolved_recorded`).
+4. **Green Light:** Confirm → commit & push Phase 5 to GitHub.
+
+---
+
+## Phase 6: AI Itinerary Planner & Subscription Tiers
+
+### Scope
+- Build host-only AI planning assistant on `/trips/new` (Step 2) and `DRAFT` trips:
+  - Generates categorized `line_items` with BDT estimates and confidence ranges.
+  - Conversational plan adjustment + "Flag outdated price" button.
+  - Enforces monthly/trip credit limits via `ai_usage_logs`.
+- Add subscription tier gates (`free`: 2 active trips / 3 AI credits; `plus` / `pro` perks) without ever paywalling KYC, joining, or trust signals.
+
+### User Verification Gate (After Phase 6 Build)
+1. **AI Generation:** As a `free` host on `/trips/new`, prompt the AI for a 3-day Sajek trip → verify editable draft line items appear with confidence ranges.
+2. **Credit Cap:** Exhaust the 3 free AI credits → verify the 4th request gracefully falls back to manual editing with an upgrade prompt.
+3. **Final Regression & Green Light:** Run full `npm run lint`, `npx tsc --noEmit`, `npm test`, and `npm run build` → push Phase 6 to GitHub.

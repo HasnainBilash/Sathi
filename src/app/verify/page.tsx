@@ -1,277 +1,285 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useSession } from "next-auth/react";
-import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
   ShieldCheck,
-  Camera,
-  CheckCircle2,
+  Clock,
   AlertTriangle,
-  ArrowRight,
-  RefreshCw,
-  Lock,
-  Sparkles,
+  Upload,
+  CheckCircle2,
 } from "lucide-react";
 
+interface KycStatusResponse {
+  kycStatus: "unverified" | "pending" | "verified" | "rejected";
+  latestSubmission: {
+    id: string;
+    documentType: "nid" | "passport";
+    status: "pending" | "approved" | "rejected";
+    rejectionReason: string | null;
+    reviewedAt: string | null;
+    createdAt: string;
+  } | null;
+}
+
 export default function VerifyPage() {
-  const { data: session } = useSession();
+  const { data: session, status: authStatus, update } = useSession();
+  const router = useRouter();
 
-  const [step, setStep] = useState<"nid" | "selfie" | "processing" | "success">("nid");
-  const [nidNumber, setNidNumber] = useState("");
-  const [dob, setDob] = useState("");
-  const [selfieCaptured, setSelfieCaptured] = useState(false);
-  const [loadingStep, setLoadingStep] = useState(0);
+  const [kycInfo, setKycInfo] = useState<KycStatusResponse | null>(null);
+  const [documentType, setDocumentType] = useState<"nid" | "passport">("nid");
+  const [documentNumber, setDocumentNumber] = useState("");
+  const [frontFile, setFrontFile] = useState<File | null>(null);
+  const [backFile, setBackFile] = useState<File | null>(null);
+  const [selfieFile, setSelfieFile] = useState<File | null>(null);
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState("");
+  const [successMsg, setSuccessMsg] = useState("");
 
-  const verificationStages = [
-    "Validating National Identity Number (NID)...",
-    "Running facial liveness detection algorithm...",
-    "Matching live selfie to Election Commission record...",
-    "Generating verified biometric token...",
-  ];
+  useEffect(() => {
+    if (authStatus === "unauthenticated") {
+      router.push("/login");
+    }
+  }, [authStatus, router]);
 
-  const handleStartSelfie = (e: React.FormEvent) => {
+  const loadStatus = async () => {
+    const res = await fetch("/api/kyc/status");
+    if (res.ok) {
+      const data = await res.json();
+      setKycInfo(data);
+    }
+  };
+
+  useEffect(() => {
+    if (!session?.user?.id) return;
+    const controller = new AbortController();
+    fetch("/api/kyc/status", { signal: controller.signal })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (data) setKycInfo(data);
+      })
+      .catch(() => {});
+    return () => controller.abort();
+  }, [session?.user?.id]);
+
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!nidNumber || nidNumber.length < 10) return;
-    setStep("selfie");
+    setError("");
+    setSuccessMsg("");
+
+    if (!documentNumber.trim() || !frontFile || !selfieFile) {
+      setError("Document number, ID front photo, and selfie holding ID are required.");
+      return;
+    }
+
+    setSubmitting(true);
+    try {
+      const formData = new FormData();
+      formData.append("documentType", documentType);
+      formData.append("documentNumber", documentNumber.trim());
+      formData.append("documentFront", frontFile);
+      if (backFile) formData.append("documentBack", backFile);
+      formData.append("selfie", selfieFile);
+
+      const res = await fetch("/api/kyc/submit", {
+        method: "POST",
+        body: formData,
+      });
+
+      const data = await res.json();
+      if (!res.ok) {
+        setError(data.error || "Submission failed");
+        return;
+      }
+
+      setSuccessMsg("Your KYC documents have been submitted for manual review.");
+      await update();
+      await loadStatus();
+    } catch {
+      setError("Network error while submitting KYC");
+    } finally {
+      setSubmitting(false);
+    }
   };
 
-  const handleCaptureSelfie = () => {
-    setSelfieCaptured(true);
-    setTimeout(() => {
-      setStep("processing");
-      // Simulate multi-step verification pipeline
-      let currentStage = 0;
-      const interval = setInterval(() => {
-        currentStage++;
-        if (currentStage < verificationStages.length) {
-          setLoadingStep(currentStage);
-        } else {
-          clearInterval(interval);
-          // Call verification API
-          fetch("/api/verify", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ nidNumber }),
-          }).finally(() => {
-            setStep("success");
-          });
-        }
-      }, 1000);
-    }, 800);
-  };
+  if (authStatus === "loading" || !kycInfo) {
+    return (
+      <div className="min-h-[70vh] flex items-center justify-center bg-[#fafaf9]">
+        <p className="text-sm text-stone-500 font-medium">Loading verification status...</p>
+      </div>
+    );
+  }
 
   return (
-    <div className="max-w-2xl mx-auto px-4 py-12">
-      <div className="bg-white rounded-3xl border border-stone-200/90 shadow-sm p-6 sm:p-10 space-y-8">
-        {/* Header */}
-        <div className="text-center space-y-2">
-          <div className="w-14 h-14 rounded-2xl bg-[#155e39]/10 text-[#155e39] flex items-center justify-center mx-auto">
-            <ShieldCheck size={32} />
-          </div>
-          <h1 className="text-2xl sm:text-3xl font-extrabold text-stone-900 tracking-tight">
-            NID Identity Verification
+    <div className="min-h-[85vh] bg-[#fafaf9] py-10 px-4">
+      <div className="max-w-xl mx-auto">
+        <div className="mb-6">
+          <h1 className="text-2xl font-black text-stone-900 tracking-tight">
+            Identity Verification (KYC)
           </h1>
-          <p className="text-stone-500 text-sm max-w-md mx-auto">
-            Sathi requires every traveler to pass government NID and selfie liveness verification. Trust is guaranteed.
+          <p className="text-sm text-stone-600 mt-1">
+            Manual ID review keeps TripTrust accountable. Your badge reads{" "}
+            <span className="font-semibold text-stone-800">&ldquo;ID Reviewed&rdquo;</span>{" "}
+            once approved.
           </p>
         </div>
 
-        {/* Progress indicators */}
-        <div className="flex items-center justify-center gap-2 text-xs font-semibold">
-          <span
-            className={`px-3 py-1 rounded-full ${
-              step === "nid"
-                ? "bg-[#155e39] text-white"
-                : "bg-stone-100 text-stone-500"
-            }`}
-          >
-            1. NID Details
-          </span>
-          <span className="text-stone-300">→</span>
-          <span
-            className={`px-3 py-1 rounded-full ${
-              step === "selfie"
-                ? "bg-[#155e39] text-white"
-                : "bg-stone-100 text-stone-500"
-            }`}
-          >
-            2. Selfie Liveness
-          </span>
-          <span className="text-stone-300">→</span>
-          <span
-            className={`px-3 py-1 rounded-full ${
-              step === "processing" || step === "success"
-                ? "bg-[#155e39] text-white"
-                : "bg-stone-100 text-stone-500"
-            }`}
-          >
-            3. Verified Badge
-          </span>
-        </div>
-
-        {/* STEP 1: NID FORM */}
-        {step === "nid" && (
-          <form onSubmit={handleStartSelfie} className="space-y-6">
+        {kycInfo.kycStatus === "verified" && (
+          <div className="bg-emerald-50 border border-emerald-200 rounded-2xl p-6 flex items-start gap-4">
+            <CheckCircle2 className="text-emerald-600 shrink-0 mt-0.5" size={24} />
             <div>
-              <label className="block text-xs font-bold uppercase tracking-wider text-stone-600 mb-1.5">
-                National ID (Smart NID or 10/17 digit NID) *
-              </label>
-              <input
-                type="text"
-                required
-                placeholder="e.g. 5508492019"
-                value={nidNumber}
-                onChange={(e) => setNidNumber(e.target.value.replace(/\D/g, ""))}
-                className="w-full px-4 py-3 bg-stone-50 rounded-xl border border-stone-200 text-stone-900 text-sm focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#155e39]/20 focus:border-[#155e39] font-mono tracking-wider"
-              />
-              <p className="text-xs text-stone-400 mt-1">
-                Your NID number is encrypted and validated against the national database.
+              <h2 className="font-bold text-emerald-900">Identity Verified (ID Reviewed)</h2>
+              <p className="text-sm text-emerald-800 mt-1">
+                Your identity document has been reviewed. You can now post trips,
+                request to join groups, and participate in shared cost tracking.
               </p>
             </div>
-
-            <div>
-              <label className="block text-xs font-bold uppercase tracking-wider text-stone-600 mb-1.5">
-                Date of Birth (as per NID) *
-              </label>
-              <input
-                type="date"
-                required
-                value={dob}
-                onChange={(e) => setDob(e.target.value)}
-                className="w-full px-4 py-3 bg-stone-50 rounded-xl border border-stone-200 text-stone-900 text-sm focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#155e39]/20 focus:border-[#155e39]"
-              />
-            </div>
-
-            {/* Privacy note */}
-            <div className="bg-stone-50 rounded-2xl p-4 border border-stone-200/60 flex items-start gap-3">
-              <Lock size={18} className="text-[#155e39] shrink-0 mt-0.5" />
-              <div className="text-xs text-stone-600 leading-relaxed">
-                <span className="font-semibold text-stone-800">Privacy Guarantee: </span>
-                We do NOT store your raw NID number or sensitive data on our servers. We only store a cryptographic verification flag and timestamp.
-              </div>
-            </div>
-
-            <button
-              type="submit"
-              disabled={nidNumber.length < 10 || !dob}
-              className="w-full py-3.5 rounded-xl bg-[#155e39] hover:bg-[#114b2d] active:scale-[0.99] text-white font-bold text-sm transition shadow-sm disabled:opacity-50 flex items-center justify-center gap-2"
-            >
-              Continue to Selfie Check
-              <ArrowRight size={16} />
-            </button>
-          </form>
+          </div>
         )}
 
-        {/* STEP 2: SELFIE & LIVENESS CHECK */}
-        {step === "selfie" && (
-          <div className="space-y-6 text-center">
-            <div className="relative mx-auto w-64 h-64 rounded-full border-4 border-dashed border-[#155e39] overflow-hidden bg-stone-900 flex items-center justify-center shadow-inner">
-              {/* Mock camera view */}
-              <div className="absolute inset-0 bg-gradient-to-t from-stone-950 via-stone-850 to-stone-900 flex flex-col items-center justify-center p-4 text-white">
-                <Camera size={44} className="text-emerald-400 mb-3 animate-pulse" />
-                <p className="text-xs font-medium text-emerald-200">
-                  Position your face inside the circle
-                </p>
-                <p className="text-[10px] text-stone-400 mt-1">
-                  Ensure good lighting and remove glasses
-                </p>
-              </div>
+        {kycInfo.kycStatus === "pending" && (
+          <div className="bg-amber-50 border border-amber-200 rounded-2xl p-6 flex items-start gap-4">
+            <Clock className="text-amber-600 shrink-0 mt-0.5" size={24} />
+            <div>
+              <h2 className="font-bold text-amber-900">Submission Under Manual Review</h2>
+              <p className="text-sm text-amber-800 mt-1">
+                Our team is reviewing your{" "}
+                {kycInfo.latestSubmission?.documentType.toUpperCase()} and selfie.
+                You can continue browsing trips in preview mode while you wait.
+              </p>
+            </div>
+          </div>
+        )}
 
-              {selfieCaptured && (
-                <div className="absolute inset-0 bg-[#155e39]/80 flex items-center justify-center">
-                  <CheckCircle2 size={48} className="text-white animate-bounce" />
+        {kycInfo.kycStatus === "rejected" && (
+          <div className="bg-rose-50 border border-rose-200 rounded-2xl p-5 mb-6 flex items-start gap-3">
+            <AlertTriangle className="text-rose-600 shrink-0 mt-0.5" size={22} />
+            <div>
+              <h2 className="font-bold text-rose-900">Previous Submission Rejected</h2>
+              <p className="text-sm text-rose-800 mt-1">
+                Reason: {kycInfo.latestSubmission?.rejectionReason || "Please resubmit clearer photos."}
+              </p>
+            </div>
+          </div>
+        )}
+
+        {(kycInfo.kycStatus === "unverified" || kycInfo.kycStatus === "rejected") && (
+          <div className="bg-white rounded-3xl border border-stone-200 shadow-sm p-6 sm:p-8 mt-4">
+            {error && (
+              <div className="bg-rose-50 border border-rose-200 text-rose-700 px-4 py-3 rounded-xl mb-5 text-sm">
+                {error}
+              </div>
+            )}
+            {successMsg && (
+              <div className="bg-emerald-50 border border-emerald-200 text-emerald-700 px-4 py-3 rounded-xl mb-5 text-sm">
+                {successMsg}
+              </div>
+            )}
+
+            <form onSubmit={handleSubmit} className="space-y-5">
+              <div>
+                <label className="block text-xs font-bold uppercase tracking-wider text-stone-600 mb-2">
+                  Document Type
+                </label>
+                <div className="grid grid-cols-2 gap-3">
+                  {(["nid", "passport"] as const).map((type) => (
+                    <button
+                      key={type}
+                      type="button"
+                      onClick={() => setDocumentType(type)}
+                      className={`py-2.5 px-4 rounded-xl border text-sm font-semibold transition ${
+                        documentType === type
+                          ? "bg-[#155e39] text-white border-[#155e39]"
+                          : "bg-white text-stone-700 border-stone-200 hover:bg-stone-50"
+                      }`}
+                    >
+                      {type === "nid" ? "Bangladesh NID" : "Passport"}
+                    </button>
+                  ))}
                 </div>
-              )}
-            </div>
+              </div>
 
-            <div className="space-y-2">
-              <h3 className="font-bold text-stone-900 text-lg">
-                Biometric Liveness Match
-              </h3>
-              <p className="text-xs text-stone-500 max-w-sm mx-auto">
-                Click below to capture and match your live photo with the NID photo on record.
-              </p>
-            </div>
+              <div>
+                <label className="block text-xs font-bold uppercase tracking-wider text-stone-600 mb-1.5">
+                  {documentType === "nid" ? "NID Number (10, 13, or 17 digits)" : "Passport Number"}
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={documentNumber}
+                  onChange={(e) => setDocumentNumber(e.target.value)}
+                  placeholder={documentType === "nid" ? "e.g. 1995261234567" : "e.g. A01234567"}
+                  className="w-full px-4 py-2.5 rounded-xl border border-stone-200 text-sm focus:outline-none focus:ring-2 focus:ring-[#155e39]"
+                />
+              </div>
 
-            <button
-              type="button"
-              onClick={handleCaptureSelfie}
-              disabled={selfieCaptured}
-              className="px-8 py-3.5 rounded-xl bg-[#155e39] hover:bg-[#114b2d] active:scale-[0.99] text-white font-bold text-sm transition shadow-sm flex items-center justify-center gap-2 mx-auto disabled:opacity-50"
-            >
-              <Camera size={18} />
-              Take Selfie & Verify
-            </button>
-          </div>
-        )}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-xs font-bold uppercase tracking-wider text-stone-600 mb-1.5">
+                    ID Front Photo *
+                  </label>
+                  <label className="flex items-center gap-2 px-4 py-3 rounded-xl border border-dashed border-stone-300 cursor-pointer hover:bg-stone-50 text-xs text-stone-600">
+                    <Upload size={16} className="text-[#155e39]" />
+                    <span className="truncate">{frontFile ? frontFile.name : "Upload front image"}</span>
+                    <input
+                      type="file"
+                      accept="image/*"
+                      className="hidden"
+                      onChange={(e) => setFrontFile(e.target.files?.[0] ?? null)}
+                    />
+                  </label>
+                </div>
 
-        {/* STEP 3: PROCESSING SIMULATOR */}
-        {step === "processing" && (
-          <div className="py-12 text-center space-y-6">
-            <div className="relative w-16 h-16 mx-auto">
-              <div className="w-16 h-16 border-4 border-stone-200 border-t-[#155e39] rounded-full animate-spin" />
-              <ShieldCheck
-                size={24}
-                className="absolute inset-0 m-auto text-[#155e39]"
-              />
-            </div>
+                <div>
+                  <label className="block text-xs font-bold uppercase tracking-wider text-stone-600 mb-1.5">
+                    ID Back Photo {documentType === "nid" ? "(Recommended)" : "(Optional)"}
+                  </label>
+                  <label className="flex items-center gap-2 px-4 py-3 rounded-xl border border-dashed border-stone-300 cursor-pointer hover:bg-stone-50 text-xs text-stone-600">
+                    <Upload size={16} className="text-stone-400" />
+                    <span className="truncate">{backFile ? backFile.name : "Upload back image"}</span>
+                    <input
+                      type="file"
+                      accept="image/*"
+                      className="hidden"
+                      onChange={(e) => setBackFile(e.target.files?.[0] ?? null)}
+                    />
+                  </label>
+                </div>
+              </div>
 
-            <div className="space-y-2">
-              <h3 className="font-bold text-stone-900 text-lg">
-                Verifying Your Identity...
-              </h3>
-              <p className="text-xs text-[#155e39] font-semibold animate-pulse">
-                {verificationStages[loadingStep]}
-              </p>
-            </div>
+              <div>
+                <label className="block text-xs font-bold uppercase tracking-wider text-stone-600 mb-1.5">
+                  Selfie Holding Your ID *
+                </label>
+                <label className="flex items-center gap-2 px-4 py-3 rounded-xl border border-dashed border-stone-300 cursor-pointer hover:bg-stone-50 text-xs text-stone-600">
+                  <Upload size={16} className="text-[#155e39]" />
+                  <span className="truncate">{selfieFile ? selfieFile.name : "Upload selfie holding ID"}</span>
+                  <input
+                    type="file"
+                    accept="image/*"
+                    className="hidden"
+                    onChange={(e) => setSelfieFile(e.target.files?.[0] ?? null)}
+                  />
+                </label>
+              </div>
 
-            <div className="w-48 bg-stone-100 rounded-full h-2 mx-auto overflow-hidden">
-              <div
-                className="bg-[#155e39] h-full transition-all duration-700 ease-out"
-                style={{
-                  width: `${((loadingStep + 1) / verificationStages.length) * 100}%`,
-                }}
-              />
-            </div>
-          </div>
-        )}
+              <div className="bg-stone-50 border border-stone-200 rounded-xl p-3 text-xs text-stone-600 flex items-start gap-2">
+                <ShieldCheck size={16} className="text-[#155e39] shrink-0 mt-0.5" />
+                <span>
+                  Documents are stored encrypted in private storage, never exposed publicly,
+                  and raw images are purged 30 days after verification.
+                </span>
+              </div>
 
-        {/* STEP 4: SUCCESS */}
-        {step === "success" && (
-          <div className="text-center py-6 space-y-6">
-            <div className="w-16 h-16 rounded-full bg-[#155e39]/10 text-[#155e39] flex items-center justify-center mx-auto shadow-sm">
-              <CheckCircle2 size={36} />
-            </div>
-
-            <div className="space-y-2">
-              <h2 className="text-2xl font-extrabold text-stone-900">
-                You are now a Verified Traveler!
-              </h2>
-              <p className="text-sm text-stone-600 max-w-md mx-auto">
-                Your NID and biometric liveness matched. The green shield verified badge is now active on your profile and trip posts.
-              </p>
-            </div>
-
-            <div className="bg-[#155e39]/10 border border-[#155e39]/20 rounded-2xl p-4 max-w-sm mx-auto flex items-center justify-center gap-2 text-[#155e39] font-bold text-sm">
-              <ShieldCheck size={20} className="text-[#155e39]" />
-              Verified Sathi Badge Issued
-            </div>
-
-            <div className="flex flex-col sm:flex-row items-center justify-center gap-3 pt-4">
-              <Link
-                href="/trips"
-                className="w-full sm:w-auto px-6 py-3 rounded-xl bg-[#155e39] hover:bg-[#114b2d] text-white font-bold text-sm transition shadow-sm"
+              <button
+                type="submit"
+                disabled={submitting}
+                className="w-full py-3 rounded-xl bg-[#155e39] hover:bg-[#114b2d] text-white font-bold text-sm transition disabled:opacity-60"
               >
-                Browse Trip Board
-              </Link>
-              <Link
-                href="/trips/new"
-                className="w-full sm:w-auto px-6 py-3 rounded-xl bg-stone-100 hover:bg-stone-200 text-stone-800 font-semibold text-sm transition"
-              >
-                Post a Trip
-              </Link>
-            </div>
+                {submitting ? "Submitting..." : "Submit for Manual Review"}
+              </button>
+            </form>
           </div>
         )}
       </div>
