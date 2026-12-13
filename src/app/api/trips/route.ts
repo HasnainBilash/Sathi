@@ -2,6 +2,8 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { auth } from "@/lib/auth";
 import { requireVerifiedUser } from "@/lib/auth/guards";
+import { canCreateActiveTrip, getTierLimits } from "@/lib/tiers";
+import type { LineItemCategory } from "@prisma/client";
 
 // GET /api/trips — browse published/forming trips (unverified users get browse-only summary)
 export async function GET(req: NextRequest) {
@@ -12,6 +14,11 @@ export async function GET(req: NextRequest) {
     const { searchParams } = new URL(req.url);
     const destination = searchParams.get("destination")?.trim().toLowerCase();
     const gender = searchParams.get("gender");
+    const startDate = searchParams.get("startDate");
+    const endDate = searchParams.get("endDate");
+    const minBudget = searchParams.get("minBudget");
+    const maxBudget = searchParams.get("maxBudget");
+    const minHostRating = searchParams.get("minHostRating");
 
     const trips = await prisma.trip.findMany({
       where: {
@@ -19,6 +26,8 @@ export async function GET(req: NextRequest) {
         ...(gender && ["mixed", "women_only", "men_only"].includes(gender)
           ? { genderPreference: gender as "mixed" | "women_only" | "men_only" }
           : {}),
+        ...(startDate ? { startDate: { gte: new Date(startDate) } } : {}),
+        ...(endDate ? { endDate: { lte: new Date(endDate) } } : {}),
       },
       include: {
         host: {
@@ -36,51 +45,66 @@ export async function GET(req: NextRequest) {
           select: { id: true },
         },
         lineItems: {
-          where: { status: "approved" },
+          where: { status: { in: ["approved", "proposed"] } },
           select: { estimatedTotal: true },
         },
       },
       orderBy: { createdAt: "desc" },
     });
 
-    const filtered = destination
-      ? trips.filter((t) =>
-          JSON.stringify(t.destination).toLowerCase().includes(destination) ||
-          t.title.toLowerCase().includes(destination)
-        )
-      : trips;
+    const minB = minBudget ? Number(minBudget) : null;
+    const maxB = maxBudget ? Number(maxBudget) : null;
+    const minR = minHostRating ? Number(minHostRating) : null;
 
-    const payload = filtered.map((t) => {
-      const totalEstimated = t.lineItems.reduce(
-        (sum, item) => sum + Number(item.estimatedTotal),
-        0
-      );
-      const memberCount = t.members.length || 1;
-      const estimatedPerPerson = Math.round(totalEstimated / memberCount);
+    const payload = trips
+      .map((t) => {
+        const totalEstimated = t.lineItems.reduce(
+          (sum, item) => sum + Number(item.estimatedTotal),
+          0
+        );
+        const memberCount = t.members.length || 1;
+        const estimatedPerPerson = Math.round(totalEstimated / memberCount);
+        const avgRating = t.host.reputation
+          ? Number(t.host.reputation.avgRating)
+          : 0;
 
-      return {
-        id: t.id,
-        title: t.title,
-        destination: t.destination,
-        startDate: t.startDate,
-        endDate: t.endDate,
-        maxMembers: t.maxMembers,
-        budgetMin: t.budgetMin ? Number(t.budgetMin) : null,
-        budgetMax: t.budgetMax ? Number(t.budgetMax) : null,
-        genderPreference: t.genderPreference,
-        status: t.status,
-        memberCount,
-        estimatedPerPerson,
-        host: {
-          id: t.host.id,
-          fullName: isVerified ? t.host.fullName : `${t.host.fullName.split(" ")[0]}`,
-          kycStatus: t.host.kycStatus,
-          avgRating: t.host.reputation ? Number(t.host.reputation.avgRating) : 0,
-          tripsCompleted: t.host.reputation?.tripsCompleted ?? 0,
-        },
-        previewOnly: !isVerified,
-      };
-    });
+        return {
+          id: t.id,
+          title: t.title,
+          destination: t.destination,
+          startDate: t.startDate,
+          endDate: t.endDate,
+          maxMembers: t.maxMembers,
+          budgetMin: t.budgetMin ? Number(t.budgetMin) : null,
+          budgetMax: t.budgetMax ? Number(t.budgetMax) : null,
+          genderPreference: t.genderPreference,
+          status: t.status,
+          memberCount,
+          estimatedPerPerson,
+          host: {
+            id: t.host.id,
+            fullName: isVerified
+              ? t.host.fullName
+              : `${t.host.fullName.split(" ")[0]}`,
+            kycStatus: t.host.kycStatus,
+            avgRating,
+            tripsCompleted: t.host.reputation?.tripsCompleted ?? 0,
+          },
+          previewOnly: !isVerified,
+        };
+      })
+      .filter((t) => {
+        if (destination) {
+          const matchesDest =
+            JSON.stringify(t.destination).toLowerCase().includes(destination) ||
+            t.title.toLowerCase().includes(destination);
+          if (!matchesDest) return false;
+        }
+        if (minB !== null && t.estimatedPerPerson < minB) return false;
+        if (maxB !== null && t.estimatedPerPerson > maxB) return false;
+        if (minR !== null && t.host.avgRating < minR) return false;
+        return true;
+      });
 
     return NextResponse.json({ trips: payload, isVerified });
   } catch (error) {
@@ -98,6 +122,29 @@ export async function POST(req: NextRequest) {
     const { error, user } = await requireVerifiedUser();
     if (error || !user) return error!;
 
+    // Subscription tier gate: enforce max active hosted trips (never paywalls KYC/joining)
+    const dbHost = await prisma.user.findUnique({
+      where: { id: user.id },
+      select: { subscriptionTier: true },
+    });
+    const tier = dbHost?.subscriptionTier ?? "free";
+    const activeHostedCount = await prisma.trip.count({
+      where: {
+        hostId: user.id,
+        status: { in: ["draft", "published", "forming", "locked", "in_progress"] },
+      },
+    });
+    if (!canCreateActiveTrip(tier, activeHostedCount)) {
+      const limits = getTierLimits(tier);
+      return NextResponse.json(
+        {
+          error: `Active trip limit reached (${activeHostedCount}/${limits.maxActiveTrips} on ${limits.label} plan). Complete or cancel an existing trip or upgrade.`,
+          code: "ACTIVE_TRIP_LIMIT_REACHED",
+        },
+        { status: 403 }
+      );
+    }
+
     const body = await req.json();
     const {
       title,
@@ -109,6 +156,8 @@ export async function POST(req: NextRequest) {
       budgetMax,
       genderPreference,
       joinDeadline,
+      paymentAckDeadlineHours,
+      lineItems,
     } = body;
 
     if (!title || !destination || !startDate || !endDate) {
@@ -120,9 +169,24 @@ export async function POST(req: NextRequest) {
 
     const parsedStart = new Date(startDate);
     const parsedEnd = new Date(endDate);
+    if (parsedStart > parsedEnd) {
+      return NextResponse.json(
+        { error: "Start date must be on or before end date" },
+        { status: 400 }
+      );
+    }
+
     const parsedJoinDeadline = joinDeadline
       ? new Date(joinDeadline)
       : new Date(parsedStart.getTime() - 48 * 60 * 60 * 1000);
+
+    const validCategories: LineItemCategory[] = [
+      "transport",
+      "accommodation",
+      "food",
+      "activity",
+      "other",
+    ];
 
     const trip = await prisma.$transaction(async (tx) => {
       const created = await tx.trip.create({
@@ -142,6 +206,9 @@ export async function POST(req: NextRequest) {
             : "mixed",
           status: "draft",
           joinDeadline: parsedJoinDeadline,
+          paymentAckDeadlineHours: paymentAckDeadlineHours
+            ? Number(paymentAckDeadlineHours)
+            : 48,
         },
       });
 
@@ -152,6 +219,37 @@ export async function POST(req: NextRequest) {
           role: "host",
         },
       });
+
+      if (Array.isArray(lineItems) && lineItems.length > 0) {
+        for (const item of lineItems) {
+          if (!item.title || item.estimatedTotal === undefined) continue;
+          const cat: LineItemCategory = validCategories.includes(item.category)
+            ? item.category
+            : "other";
+          const createdItem = await tx.lineItem.create({
+            data: {
+              tripId: created.id,
+              title: String(item.title).trim(),
+              description: item.description ? String(item.description) : null,
+              category: cat,
+              dayNumber: item.dayNumber ? Number(item.dayNumber) : null,
+              estimatedTotal: Number(item.estimatedTotal),
+              status: "approved",
+              createdBy: user.id,
+              approvedBy: user.id,
+            },
+          });
+
+          // Default host participation to 'share'
+          await tx.lineItemParticipation.create({
+            data: {
+              lineItemId: createdItem.id,
+              userId: user.id,
+              mode: "share",
+            },
+          });
+        }
+      }
 
       return created;
     });

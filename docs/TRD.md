@@ -1,7 +1,7 @@
 # Technical Requirements Document (TRD) — TripTrust (Sathi)
 
-> **Status:** Locked for Phased Build  
-> **Last Updated:** 2026-12-06  
+> **Status:** Implemented (Phases 1–6 Complete)  
+> **Last Updated:** 2026-12-13  
 > **Base Repository:** `/home/hasnainbilash/Documents/Sathi`
 
 ---
@@ -16,7 +16,7 @@
 | **Authentication** | NextAuth.js v5 (`next-auth@^5.0.0-beta.32`) | Credentials + Phone OTP (Bangladesh SMS provider in prod, simulated/dev OTP in local) |
 | **File Storage** | S3-compatible (AWS S3 / DigitalOcean Spaces) | Private bucket with SSE-KMS/AES256 & signed URLs; local filesystem/mock adapter for dev |
 | **Background Jobs** | Cron / Scheduled Worker (Vercel Cron / `pg-boss` / node-cron) | Hourly notice sweep, daily trip transitions, reputation recompute, KYC purge |
-| **AI Layer** | LLM API (OpenAI / Anthropic / Gemini) via Next.js server route or Python service | Structured JSON itinerary output + credit metering (`ai_usage_logs`) |
+| **AI Layer** | Google Gemini (`gemini-2.0-flash`) via Next.js server routes (`src/lib/ai/planner.ts`) | Structured JSON itinerary output with deterministic Bangladesh fallback + credit metering (`ai_usage_logs`) |
 
 ---
 

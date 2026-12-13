@@ -1,20 +1,21 @@
 # Phased Implementation Plan — TripTrust (Sathi)
 
-> **Last Updated:** 2026-12-06  
-> **Workflow Rule:** After each phase is built and passes automated checks (`tsc`, `lint`, `build`, unit tests), you will receive a **step-by-step manual verification checklist**. Once you confirm everything works and give the green light, we commit & push to GitHub before starting the next phase.
+> **Last Updated:** 2026-12-13  
+> **Status:** All 6 phases implemented & verified (`tsc`, `vitest`, `build`, smoke tests). See [TESTING_GUIDE.md](TESTING_GUIDE.md) for full manual verification steps.  
+> **Workflow Rule:** After each phase is completed, update all relevant docs (`IMPLEMENTATION_PLAN.md`, `API_CONTRACTS.md`, etc.) to match the implemented code and routes before moving on.
 
 ---
 
 ## Phase Overview
 
-| Phase | Focus | Key Deliverables |
-|---|---|---|
-| **Phase 1** | Schema, Auth, Manual KYC & Admin Queue | New Prisma schema, seed data, keyed HMAC + encryption helpers, `/verify`, `/admin/kyc`, browse-only gate |
-| **Phase 2** | Trip Lifecycle, Discovery & Join Flow | 3-step trip creation, discovery filters, `DRAFT→PUBLISHED→FORMING→LOCKED` state machine, join requests, kick/leave, manifest |
-| **Phase 3** | Collaborative Planning & Cost Engine | Versioned `line_items`, `add_requests`, `line_item_comments`, `share`/`individual` voting, deterministic Taka rounding, savings card |
-| **Phase 4** | Payment Ledger, Disputes & Settlement | `payment_notices`, immutable `notice_events`, 2/3 quorum + 48h timer, dispute resolution + admin escalation, greedy settlement |
-| **Phase 5** | Reputation, Ratings, Safety & Cron Jobs | 7-day post-trip ratings, `user_reputation`, `reports` queue, hourly/daily cron endpoints, KYC retention purge |
-| **Phase 6** | AI Itinerary Planner & Monetization | Host-only AI planner with confidence indicators, outdated-price flagging, `ai_usage_logs`, subscription tier gates |
+| Phase | Focus | Status | Key Deliverables |
+|---|---|---|---|
+| **Phase 1** | Schema, Auth, Manual KYC & Admin Queue | Done | New Prisma schema, seed data, keyed HMAC + encryption helpers, `/verify`, `/admin/kyc`, browse-only gate |
+| **Phase 2** | Trip Lifecycle, Discovery & Join Flow | Done | 3-step trip creation, discovery filters, `DRAFT→PUBLISHED→FORMING→LOCKED` state machine, join requests, kick/leave, manifest |
+| **Phase 3** | Collaborative Planning & Cost Engine | Done | Versioned `line_items`, `add_requests`, `line_item_comments`, `share`/`individual` voting, deterministic Taka rounding, savings card |
+| **Phase 4** | Payment Ledger, Disputes & Settlement | Done | `payment_notices`, immutable `notice_events`, 2/3 quorum + 48h timer, dispute resolution + admin escalation (`/admin/disputes`), greedy settlement |
+| **Phase 5** | Reputation, Ratings, Safety & Cron Jobs | Done | 7-day blind post-trip ratings, `user_reputation`, `/users/[id]`, `reports` queue (`/admin/reports`), hourly/daily cron endpoints, KYC retention purge |
+| **Phase 6** | AI Itinerary Planner & Monetization | Done | Host-only AI planner with confidence indicators (`/api/ai/draft-plan`, `/api/trips/[id]/ai-plan`), outdated-price flagging, `ai_usage_logs`, subscription tier gates |
 
 ---
 

@@ -1,8 +1,8 @@
 # Database & Backend Schema — TripTrust (Sathi)
 
-> **Last Updated:** 2026-12-06  
+> **Last Updated:** 2026-12-13  
 > **Database:** PostgreSQL (Neon) via Prisma 6  
-> **Migration Note:** The existing `prisma/schema.prisma` contains an earlier prototype (`User`, `Trip`, `TripMember`, `JoinRequest`, `Message`, `Reference`). Phase 1 will migrate/replace this schema to match the authoritative TripTrust model below.
+> **Status:** Authoritative 16-table schema is live in `prisma/schema.prisma` (migrated in Phase 1).
 
 ---
 

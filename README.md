@@ -1,144 +1,82 @@
-# সাথী (Sathi) — Verified Trip Partners for Bangladesh
+# TripTrust (সাথী / Sathi) — Verified Group Travel for Bangladesh
 
-> **One-liner:** A verified trip-board web application that helps travelers across Bangladesh find trustworthy travel partners, plan trips together, and split accommodation & transport costs — killing the "single supplement" and the risk of traveling with strangers.
-
----
-
-## 🌟 Key Features
-
-1. **Govt NID + Selfie Verification System:**
-   - 10/17 digit Smart NID validation
-   - Biometric selfie liveness check simulator
-   - Green Shield verified badge issued on profiles and trip posts
-
-2. **Public Trip Board & Advanced Filters:**
-   - Popular domestic routes: Cox's Bazar, Sajek Valley, Srimangal, Bandarban, Tanguar Haor, Sylhet
-   - Filter by pace (Relaxed, Moderate, Adventurous), dates, and room sharing preferences
-
-3. **Single Supplement & Cost-Split Calculator:**
-   - Live cost-per-person updates as group members join
-   - Shows real-time savings compared to traveling solo
-
-4. **Host Quality Gate & Join Requests:**
-   - Travelers submit requests with a personal introduction
-   - Trip host reviews profiles & badges before accepting or declining
-
-5. **Confidential Logistics (Safety Guardrails):**
-   - Exact hotel names, booking numbers, and meeting points stay hidden until a traveler is approved by the host
-
-6. **In-App Realtime Group Chat:**
-   - Auto-polling chat room for approved trip companions
-   - Discuss schedules, packing lists, and coordinate logistics safely
-
-7. **Mutual References & Reputation:**
-   - Post-trip structured ratings (Punctuality, Communication, Financial Trustworthiness)
+> **One-liner:** A trust-first group trip platform for Bangladesh with manual KYC verification, collaborative versioned planning, deterministic Taka cost splitting, an append-only payment & dispute ledger, blind peer ratings, and a host-only AI itinerary planner.
 
 ---
 
-## 🛠 Tech Stack
+## Key Features (Phases 1–6 Complete)
 
-- **Framework:** [Next.js](https://nextjs.org/) (App Router, Turbopack, TypeScript)
-- **Database & ORM:** [Prisma](https://www.prisma.io/) with [Neon](https://neon.tech/) Serverless PostgreSQL
-- **Authentication:** [NextAuth.js v5](https://authjs.dev/) (Credentials, Sessions)
-- **Styling & UI:** [Tailwind CSS v4](https://tailwindcss.com/), [Lucide React](https://lucide.dev/) Icons
-- **Security:** `bcryptjs` password hashing, server-side badge verification
+1. **Manual KYC & Browse-Only Gate** (`/verify`, `/admin/kyc`)
+   - NID/passport + selfie submission with private storage and admin review queue.
+   - Keyed HMAC-SHA256 document hashing (duplicate prevention) and AES-256-GCM encryption.
+   - Unverified users can browse `/trips` in preview mode but cannot post or join trips.
+
+2. **Trip Lifecycle, Discovery & Manifest** (`/trips`, `/trips/new`, `/trips/[id]/manifest`)
+   - Discovery board with destination, date, budget, gender preference, and host rating filters.
+   - Transactional state machine: `draft → published → forming → locked → in_progress → completed → settled → archived` (plus `cancelled`).
+   - Join requests with host reputation review, moderator promotion, kick/leave, and shareable Trip Manifest.
+
+3. **Collaborative Planning & Cost Engine** (`Plan & Costs` tab)
+   - Versioned `line_items` (edit history preserved as `superseded`), member `add_requests`, and comments.
+   - Per-item `share` vs. `individual` (with personal budget) voting and lock guards.
+   - Deterministic Taka rounding and live group savings indicator.
+
+4. **Append-Only Payment Ledger & Settlement** (`Ledger & Settlement` tab, `/admin/disputes`)
+   - Expense notices linked to line items with optional TrxID/receipt URLs, plus `settlement` notices.
+   - Concurrency-safe (`SELECT ... FOR UPDATE`) immutable `notice_events` timeline.
+   - 2/3 quorum auto-acknowledgment, disputes with required notes, automatic admin escalation when the host is involved, and greedy minimum-transaction settlement.
+
+5. **Reputation, Blind Ratings, Safety Reports & Crons** (`Ratings` tab, `/users/[id]`, `/admin/reports`)
+   - 7-day blind post-trip peer ratings (`reliability`, `communication`, `punctuality`, `overall`).
+   - Public reputation cards + host/admin/self-only `unresolved_recorded` Audit View.
+   - `Report` modal on users, trips, and notices feeding `/admin/reports`.
+   - `CRON_SECRET`-protected `/api/cron/hourly-notices` and `/api/cron/daily-maintenance` (auto-transitions, 30-day KYC purge, reputation recompute, zero-sum reconciliation).
+
+6. **AI Itinerary Planner & Subscription Tiers** (`/trips/new`, `/api/ai/draft-plan`, `/api/trips/[id]/ai-plan`)
+   - Host-only Gemini (`gemini-2.0-flash`) planner with deterministic Bangladesh fallback when `GEMINI_API_KEY` is unset.
+   - Confidence indicators, BDT price ranges, and "Flag outdated price" toggle.
+   - Tier limits (`Free`: 2 active trips / 3 monthly AI credits, `Plus`: 6 / 20, `Pro`: unlimited / 100) — never paywalls KYC, joining, or trust signals.
 
 ---
 
-## 🚀 Quick Start Guide
+## Tech Stack
 
-### 1. Clone & Install Dependencies
+- **Framework:** Next.js 16 (App Router, Turbopack), React 19, TypeScript
+- **Styling:** Tailwind CSS 4, Lucide React
+- **Database:** PostgreSQL + Prisma 6 (16 normalized tables)
+- **Auth:** NextAuth.js v5
+- **Testing:** Vitest (`npm test`)
+
+---
+
+## Local Setup
 
 ```bash
-cd sathi
 npm install
-```
-
-### 2. Environment Setup
-
-Copy `.env.example` to `.env`:
-
-```bash
-cp .env.example .env
-```
-
-Set your **Neon PostgreSQL** database URL and NextAuth secret in `.env`:
-
-```env
-DATABASE_URL="postgresql://<user>:<password>@<ep-pooler>.<region>.aws.neon.tech/<dbname>?sslmode=require"
-NEXTAUTH_SECRET="your-generated-secret-key-32-chars-long"
-NEXTAUTH_URL="http://localhost:3000"
-```
-
-### 3. Push Database Schema & Seed Data
-
-Once your Neon `DATABASE_URL` is configured:
-
-```bash
-# Push schema to Neon
+cp .env.example .env      # fill DATABASE_URL and secrets
 npx prisma db push
-
-# Seed realistic Bangladeshi trips, verified users, reviews & messages
-npm run seed
-```
-
-> **Demo accounts created by seed:**
-> - `tanvir@sathi.travel` / `sathi123` (Verified host in Sajek & Srimangal)
-> - `nusrat@sathi.travel` / `sathi123` (Verified traveler in Cox's Bazar)
-> - `rakib@sathi.travel` / `sathi123` (Hiker & companion)
-
-### 4. Start Development Server
-
-```bash
+npm run seed              # seeds verified, unverified, pending KYC, and admin accounts
 npm run dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) in your browser.
+Open [http://localhost:3000](http://localhost:3000).
 
----
+## Verification Commands
 
-## 📂 Project Structure
-
-```
-src/
-├── app/
-│   ├── api/
-│   │   ├── auth/[...nextauth]/   # NextAuth session handlers
-│   │   ├── register/             # User signup API
-│   │   ├── trips/                # Trip list & creation API
-│   │   │   └── [id]/             # Trip details, join requests, chat, & reviews API
-│   │   ├── users/[id]/           # User profile & rating aggregations
-│   │   └── verify/               # NID + biometric verification API
-│   ├── login/                    # Login page
-│   ├── register/                 # Register page
-│   ├── profile/                  # Reputation & travel history
-│   ├── trips/
-│   │   ├── page.tsx              # Trip Board with filters & search
-│   │   ├── new/page.tsx          # Create new trip post
-│   │   └── [id]/page.tsx         # Trip details + Group chat + Calculator
-│   ├── verify/                   # Interactive NID & selfie check
-│   ├── layout.tsx                # Global layout, Navbar, & Footer
-│   └── page.tsx                  # Landing page & live calculator hook
-├── components/
-│   ├── Navbar.tsx                # Navigation bar with responsive mobile menu
-│   ├── Providers.tsx             # Session & context providers
-│   ├── TripCard.tsx              # Dynamic trip card with savings badge
-│   └── UserAvatar.tsx            # Avatar with verified checkmark & star ratings
-├── lib/
-│   ├── auth.ts                   # NextAuth v5 configuration
-│   ├── prisma.ts                 # Prisma Client singleton
-│   └── utils.ts                  # Currency & date formatting helpers
-└── prisma/
-    ├── schema.prisma             # PostgreSQL data model
-    └── seed.ts                   # Sample seed script for Bangladesh trips
+```bash
+npx tsc --noEmit
+npm test
+npm run build
 ```
 
 ---
 
-## 🇧🇩 Target Routes in Bangladesh
-- **Sajek Valley** (Cloud camping & Chander Gari split)
-- **Cox's Bazar** (Sea-facing apartment & workations)
-- **Srimangal** (Eco-resort cottages & tea garden trails)
-- **Bandarban** (Keokradong summit trek & Boga Lake)
-- **Tanguar Haor** (Luxury houseboat berths & crew sharing)
-- **Sundarbans & Saint Martin**
+## Documentation
+
+- [docs/PROJECT_SUMMARY.md](docs/PROJECT_SUMMARY.md) — One-page presentation summary
+- [docs/TESTING_GUIDE.md](docs/TESTING_GUIDE.md) — Full automated & manual testing checklist (with seeded accounts)
+- [docs/IMPLEMENTATION_PLAN.md](docs/IMPLEMENTATION_PLAN.md) — Phased roadmap & completion status
+- [docs/API_CONTRACTS.md](docs/API_CONTRACTS.md) — API endpoint contracts
+- [docs/DATABASE_SCHEMA.md](docs/DATABASE_SCHEMA.md) — Authoritative 16-table schema
+- [docs/APP_FLOW.md](docs/APP_FLOW.md) — State machines & core user flows
+- [docs/PRD.md](docs/PRD.md) · [docs/TRD.md](docs/TRD.md) · [docs/DESIGN_BRIEF.md](docs/DESIGN_BRIEF.md)

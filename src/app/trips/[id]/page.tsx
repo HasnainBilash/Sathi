@@ -1,758 +1,672 @@
 "use client";
 
-import { useState, useEffect, use, Suspense } from "react";
+import { useEffect, useState, useCallback } from "react";
+import { useParams, useRouter } from "next/navigation";
 import { useSession } from "next-auth/react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import {
+  ShieldCheck,
   MapPin,
   Calendar,
   Users,
-  TrendingDown,
-  ShieldCheck,
   Lock,
-  Unlock,
-  MessageSquare,
-  Send,
-  UserCheck,
-  Clock,
-  ArrowLeft,
-  CheckCircle,
-  XCircle,
-  AlertCircle,
-  Sparkles,
+  Check,
+  X,
+  FileText,
+  UserMinus,
+  Crown,
 } from "lucide-react";
-import { formatCurrency, formatDate, timeAgo } from "@/lib/utils";
-import UserAvatar from "@/components/UserAvatar";
-import CostSplitCalculator from "@/components/CostSplitCalculator";
-import { CostItem } from "@/types/costs";
+import PlanAndCostsTab, {
+  type WorkspaceAddRequest,
+  type WorkspaceLineItem,
+} from "@/components/PlanAndCostsTab";
+import LedgerAndSettlementTab from "@/components/LedgerAndSettlementTab";
+import RatingsTab from "@/components/RatingsTab";
+import ReportModal from "@/components/ReportModal";
 
-function TripDetailContent({
-  params,
-}: {
-  params: Promise<{ id: string }>;
-}) {
-  const { id } = use(params);
+interface TripDetail {
+  id: string;
+  title: string;
+  destination: string[] | string;
+  startDate: string;
+  endDate: string;
+  maxMembers: number | null;
+  genderPreference: string;
+  status: string;
+  joinDeadline: string;
+  cancellationReason: string | null;
+  memberCount: number;
+  isMember: boolean;
+  isHost: boolean;
+  viewerRole: string | null;
+  previewOnly: boolean;
+  host: {
+    id: string;
+    fullName: string;
+    kycStatus: string;
+    reputation: {
+      tripsCompleted: number;
+      tripsHosted: number;
+      avgRating: string;
+      disputesLostAsPayer: number;
+      disputesLostAsDisputer: number;
+    } | null;
+  };
+  members: Array<{
+    userId: string;
+    role: string;
+    joinedAt: string;
+    user: { id: string; fullName: string; kycStatus: string; gender: string };
+  }>;
+  lineItems: WorkspaceLineItem[];
+  addRequests: WorkspaceAddRequest[];
+  joinRequests: Array<{
+    id: string;
+    introMessage: string | null;
+    createdAt: string;
+    user: {
+      id: string;
+      fullName: string;
+      kycStatus: string;
+      gender: string;
+      reputation: {
+        tripsCompleted: number;
+        avgRating: string;
+        disputesLostAsPayer: number;
+        disputesLostAsDisputer: number;
+      } | null;
+    };
+  }>;
+  myJoinRequest: {
+    id: string;
+    status: string;
+    introMessage: string | null;
+  } | null;
+}
+
+export default function TripDetailPage() {
+  const params = useParams<{ id: string }>();
   const router = useRouter();
   const { data: session } = useSession();
-
-  const [trip, setTrip] = useState<any>(null);
+  const [trip, setTrip] = useState<TripDetail | null>(null);
   const [loading, setLoading] = useState(true);
-  const [activeTab, setActiveTab] = useState<"overview" | "chat">("overview");
+  const [error, setError] = useState("");
+  const [actionMsg, setActionMsg] = useState("");
+  const [introMessage, setIntroMessage] = useState("");
+  const [cancelReason, setCancelReason] = useState("");
+  const [showCancelBox, setShowCancelBox] = useState(false);
+  const [activeTab, setActiveTab] = useState<"plan" | "ledger" | "ratings">("plan");
 
-  // Join Request State
-  const [showJoinModal, setShowJoinModal] = useState(false);
-  const [joinMessage, setJoinMessage] = useState("");
-  const [submittingJoin, setSubmittingJoin] = useState(false);
-  const [joinSuccess, setJoinSuccess] = useState(false);
-  const [joinError, setJoinError] = useState("");
-
-  // Group Chat State
-  const [messages, setMessages] = useState<any[]>([]);
-  const [newMessage, setNewMessage] = useState("");
-  const [sendingMessage, setSendingMessage] = useState(false);
-
-  // Simulation members count for interactive cost demonstration
-  const [simulatedMembers, setSimulatedMembers] = useState<number | null>(null);
-
-  // Fetch trip details
-  const fetchTrip = async () => {
-    try {
-      const res = await fetch(`/api/trips/${id}`);
-      if (res.ok) {
-        const data = await res.json();
-        setTrip(data);
-        return;
-      }
-    } catch (err) {
-      console.warn("Falling back to sample trip data", err);
-    }
-  };
-
-  // Fetch messages
-  const fetchMessages = async () => {
-    try {
-      const res = await fetch(`/api/trips/${id}/messages`);
-      if (res.ok) {
-        const data = await res.json();
-        setMessages(data);
-        return;
-      }
-    } catch {
-      // Chat load error handled gracefully
-    }
-  };
-
-  useEffect(() => {
-    fetchTrip().then(() => setLoading(false));
-  }, [id, session]);
-
-  // Polling for chat when chat tab is active
-  useEffect(() => {
-    if (activeTab === "chat") {
-      fetchMessages();
-      const interval = setInterval(fetchMessages, 3000);
-      return () => clearInterval(interval);
-    }
-  }, [activeTab, id]);
-
-  // Handle Join Request submission
-  const handleSendJoinRequest = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!session) {
-      router.push(`/login?callbackUrl=/trips/${id}`);
+  const loadTrip = useCallback(async () => {
+    const res = await fetch(`/api/trips/${params.id}`);
+    const data = await res.json();
+    if (!res.ok) {
+      setError(data.error || "Unable to load trip");
+      setLoading(false);
       return;
     }
+    setTrip(data.trip);
+    setLoading(false);
+  }, [params.id]);
 
-    setSubmittingJoin(true);
-    setJoinError("");
+  useEffect(() => {
+    const controller = new AbortController();
+    fetch(`/api/trips/${params.id}`, { signal: controller.signal })
+      .then(async (res) => ({ ok: res.ok, data: await res.json() }))
+      .then(({ ok, data }) => {
+        if (!ok) setError(data.error || "Unable to load trip");
+        else setTrip(data.trip);
+        setLoading(false);
+      })
+      .catch(() => setLoading(false));
+    return () => controller.abort();
+  }, [params.id]);
 
-    try {
-      const res = await fetch(`/api/trips/${id}/join`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ message: joinMessage }),
-      });
-
-      const resData = await res.json();
-
-      if (!res.ok) {
-        setJoinError(resData.error || "Failed to send join request");
-        setSubmittingJoin(false);
-        return;
-      }
-
-      setJoinSuccess(true);
-      setTimeout(() => {
-        setShowJoinModal(false);
-        setJoinSuccess(false);
-        fetchTrip();
-      }, 1800);
-    } catch {
-      setJoinError("Network error. Please try again.");
-    } finally {
-      setSubmittingJoin(false);
-    }
-  };
-
-  // Handle Host Accept/Decline
-  const handleRespondRequest = async (requestId: string, action: "accept" | "decline") => {
-    try {
-      const res = await fetch(`/api/trips/${id}/requests/${requestId}/respond`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ action }),
-      });
-      if (res.ok) {
-        fetchTrip();
-      }
-    } catch (err) {
-      console.error(err);
-    }
-  };
-
-  // Send Chat message
-  const handleSendMessage = async (e: React.FormEvent) => {
+  const handleJoinRequest = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!newMessage.trim()) return;
-
-    setSendingMessage(true);
-    const content = newMessage.trim();
-    setNewMessage("");
-
-    try {
-      const res = await fetch(`/api/trips/${id}/messages`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ content }),
-      });
-      if (res.ok) {
-        fetchMessages();
-      }
-    } catch (err) {
-      console.error(err);
-    } finally {
-      setSendingMessage(false);
+    setActionMsg("");
+    const res = await fetch(`/api/trips/${params.id}/join-requests`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ introMessage }),
+    });
+    const data = await res.json();
+    if (!res.ok) {
+      setActionMsg(data.error || "Could not send request");
+      return;
     }
+    setActionMsg("Join request sent to the host!");
+    await loadTrip();
+  };
+
+  const handleRespondRequest = async (
+    reqId: string,
+    decision: "accept" | "reject"
+  ) => {
+    setActionMsg("");
+    const res = await fetch(`/api/trips/${params.id}/join-requests/${reqId}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ decision }),
+    });
+    const data = await res.json();
+    if (!res.ok) {
+      setActionMsg(data.error || "Action failed");
+      return;
+    }
+    setActionMsg(`Request ${decision}ed.`);
+    await loadTrip();
+  };
+
+  const handleTransition = async (
+    action: "publish" | "lock" | "start" | "complete" | "cancel",
+    forceDefaultShare = false
+  ) => {
+    setActionMsg("");
+    const res = await fetch(`/api/trips/${params.id}/transition`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        action,
+        cancellationReason: cancelReason,
+        forceDefaultShare,
+      }),
+    });
+    const data = await res.json();
+    if (!res.ok) {
+      if (data.code === "UNVOTED_ITEMS_DEADLOCK") {
+        setActionMsg(
+          `${data.error} (${data.unvotedCount} unvoted). You can default remaining votes to 'share' or wait for members.`
+        );
+      } else {
+        setActionMsg(data.error || "Transition failed");
+      }
+      return;
+    }
+    setShowCancelBox(false);
+    setActionMsg(`Trip moved to ${data.trip.status.toUpperCase()}.`);
+    await loadTrip();
+  };
+
+  const handleMemberAction = async (
+    userId: string,
+    action: "promote_moderator" | "demote_member" | "kick" | "depart_mid_trip"
+  ) => {
+    setActionMsg("");
+    const res = await fetch(`/api/trips/${params.id}/members/${userId}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action }),
+    });
+    const data = await res.json();
+    if (!res.ok) {
+      setActionMsg(data.error || "Failed to update member");
+      return;
+    }
+    setActionMsg("Member updated.");
+    await loadTrip();
+  };
+
+  const handleLeave = async () => {
+    setActionMsg("");
+    const res = await fetch(`/api/trips/${params.id}/leave`, {
+      method: "POST",
+    });
+    const data = await res.json();
+    if (!res.ok) {
+      setActionMsg(data.error || "Unable to leave trip");
+      return;
+    }
+    router.push("/trips");
   };
 
   if (loading) {
     return (
-      <div className="max-w-4xl mx-auto px-4 py-20 text-center space-y-3">
-        <div className="w-8 h-8 border-3 border-stone-800 border-t-transparent rounded-full animate-spin mx-auto" />
-        <p className="text-stone-500 text-sm">Loading trip details...</p>
+      <div className="min-h-[70vh] flex items-center justify-center bg-[#fafaf9]">
+        <p className="text-sm text-stone-500">Loading trip workspace...</p>
       </div>
     );
   }
 
-  if (!trip) {
+  if (error || !trip) {
     return (
-      <div className="max-w-4xl mx-auto px-4 py-20 text-center space-y-3">
-        <h2 className="text-2xl font-bold text-stone-900">Trip not found</h2>
-        <Link href="/trips" className="text-[#155e39] font-semibold text-sm underline inline-block">
-          Return to Trip Board
-        </Link>
-      </div>
-    );
-  }
-
-  // Cost calculations
-  const actualMembers = trip._count?.members || trip.members?.length || 1;
-  const currentMembers = simulatedMembers ?? actualMembers;
-  const totalCostEstimate = trip.budgetPerPerson * trip.maxGroupSize;
-  const soloCost = totalCostEstimate;
-  const perPersonCost = Math.ceil(totalCostEstimate / currentMembers);
-  const currentSavings = soloCost - perPersonCost;
-  const currentSavingsPercent = Math.round((currentSavings / soloCost) * 100);
-
-  let parsedCostItems: CostItem[] | undefined = undefined;
-  if (trip.costBreakdown) {
-    try {
-      parsedCostItems =
-        typeof trip.costBreakdown === "string"
-          ? JSON.parse(trip.costBreakdown)
-          : trip.costBreakdown;
-    } catch (e) {
-      console.error("Failed to parse trip costBreakdown", e);
-    }
-  }
-
-  const isMemberOrHost = trip.isMember || trip.isCreator || session?.user?.id === trip.creatorId;
-  const isCreator = trip.isCreator || session?.user?.id === trip.creatorId;
-
-  return (
-    <div className="max-w-5xl mx-auto px-4 sm:px-6 py-8 space-y-8 bg-[#fafaf9]">
-      {/* Back button */}
-      <Link
-        href="/trips"
-        className="inline-flex items-center gap-1.5 text-xs font-semibold text-stone-500 hover:text-stone-900 transition"
-      >
-        <ArrowLeft size={15} /> Back to Trip Board
-      </Link>
-
-      {/* Main Trip Header Card */}
-      <div className="bg-white rounded-3xl border border-stone-200 shadow-2xs overflow-hidden">
-        <div className="p-6 sm:p-8 space-y-6">
-          <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
-            <div className="space-y-2">
-              <div className="flex items-center gap-2">
-                <span className="px-2.5 py-0.5 rounded-full text-xs font-bold uppercase tracking-wider bg-stone-100 text-stone-800 border border-stone-200">
-                  {trip.status}
-                </span>
-                <span className="text-xs text-stone-400 font-medium">
-                  {trip.pace} PACE
-                </span>
-              </div>
-              <h1 className="text-2xl sm:text-3xl font-extrabold text-stone-900 leading-tight">
-                {trip.title}
-              </h1>
-              <div className="flex items-center gap-2 text-stone-600 text-sm font-medium">
-                <MapPin size={16} className="text-[#155e39]" />
-                <span>{trip.destination}</span>
-                <span>•</span>
-                <Calendar size={16} className="text-stone-400" />
-                <span>
-                  {formatDate(trip.startDate)} – {formatDate(trip.endDate)}
-                </span>
-              </div>
-            </div>
-
-            {/* CTA Join or Chat button */}
-            <div className="flex items-center gap-3">
-              {isMemberOrHost ? (
-                <button
-                  type="button"
-                  onClick={() => setActiveTab(activeTab === "overview" ? "chat" : "overview")}
-                  className="px-5 py-2.5 rounded-xl bg-stone-900 hover:bg-stone-800 text-white font-semibold text-xs transition shadow-2xs flex items-center gap-2 cursor-pointer"
-                >
-                  <MessageSquare size={15} />
-                  {activeTab === "overview" ? "Open Group Chat" : "View Trip Plan"}
-                </button>
-              ) : (
-                <button
-                  type="button"
-                  onClick={() => setShowJoinModal(true)}
-                  className="px-6 py-3 rounded-xl bg-[#155e39] hover:bg-[#114b2d] text-white font-bold text-xs transition shadow-2xs flex items-center gap-2 cursor-pointer"
-                >
-                  <UserCheck size={16} />
-                  Request to Join
-                </button>
-              )}
-            </div>
-          </div>
-
-          {/* Navigation Tabs */}
-          <div className="flex border-b border-stone-200">
-            <button
-              type="button"
-              onClick={() => setActiveTab("overview")}
-              className={`pb-3 px-4 text-xs font-bold border-b-2 transition cursor-pointer ${
-                activeTab === "overview"
-                  ? "border-stone-900 text-stone-900"
-                  : "border-transparent text-stone-400 hover:text-stone-700"
-              }`}
-            >
-              Trip Overview & Cost
-            </button>
-            <button
-              type="button"
-              onClick={() => setActiveTab("chat")}
-              className={`pb-3 px-4 text-xs font-bold border-b-2 transition flex items-center gap-2 cursor-pointer ${
-                activeTab === "chat"
-                  ? "border-stone-900 text-stone-900"
-                  : "border-transparent text-stone-400 hover:text-stone-700"
-              }`}
-            >
-              <MessageSquare size={14} />
-              Companion Chat
-              <span className="w-2 h-2 rounded-full bg-[#155e39]" />
-            </button>
-          </div>
+      <div className="min-h-[70vh] flex items-center justify-center bg-[#fafaf9] px-4">
+        <div className="bg-white rounded-3xl border border-stone-200 p-8 text-center max-w-md">
+          <p className="text-sm text-rose-700 font-semibold">{error || "Trip not found"}</p>
+          <Link href="/trips" className="inline-block mt-4 text-xs font-bold text-[#155e39] underline">
+            ← Back to Discovery
+          </Link>
         </div>
       </div>
+    );
+  }
 
-      {activeTab === "overview" ? (
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
-          {/* Left Column: Details & Private Info */}
-          <div className="lg:col-span-7 space-y-6">
-            {/* Description */}
-            <div className="bg-white rounded-2xl border border-stone-200 p-6 space-y-4">
-              <h2 className="text-base font-bold text-stone-900">About This Trip</h2>
-              <p className="text-stone-600 text-sm leading-relaxed whitespace-pre-line">
-                {trip.description || "No specific itinerary notes provided yet. Join the group chat to plan together!"}
-              </p>
+  const destLabel = Array.isArray(trip.destination)
+    ? trip.destination.join(" → ")
+    : String(trip.destination);
+  const totalEstimated = trip.lineItems.reduce((s, i) => s + i.estimatedTotal, 0);
 
-              <div className="grid grid-cols-2 gap-4 pt-4 border-t border-stone-100 text-xs">
-                <div>
-                  <span className="text-stone-400 block font-medium">Room Sharing:</span>
-                  <span className="text-stone-800 font-semibold mt-0.5 block">
-                    {trip.roomSharing === "WILLING"
-                      ? "Willing to share twin beds"
-                      : trip.roomSharing === "NOT_WILLING"
-                      ? "Private room required"
-                      : "Flexible arrangement"}
-                  </span>
-                </div>
-                <div>
-                  <span className="text-stone-400 block font-medium">Travel Pace:</span>
-                  <span className="text-stone-800 font-semibold mt-0.5 block">
-                    {trip.pace} Pace
-                  </span>
-                </div>
-              </div>
+  return (
+    <div className="min-h-[85vh] bg-[#fafaf9] py-8 px-4">
+      <div className="max-w-4xl mx-auto space-y-6">
+        {/* Header Card */}
+        <div className="bg-white rounded-3xl border border-stone-200 p-6 sm:p-8 shadow-2xs">
+          <div className="flex flex-wrap items-center justify-between gap-3 mb-3">
+            <div className="flex items-center gap-2">
+              <span className="px-3 py-1 rounded-full bg-emerald-50 text-emerald-700 text-xs font-bold uppercase">
+                {trip.status.replace("_", " ")}
+              </span>
+              <span className="px-3 py-1 rounded-full bg-stone-100 text-stone-700 text-xs font-semibold">
+                {trip.genderPreference.replace("_", "-")}
+              </span>
             </div>
 
-            {/* Itemized Cost Architecture & Fair-Share Split */}
-            <CostSplitCalculator
-              initialDestination={trip.destination}
-              initialGroupSize={currentMembers}
-              initialItems={parsedCostItems}
-              editable={false}
-              showPostTripButton={false}
-            />
+            <div className="flex items-center gap-2">
+              {trip.isMember &&
+                ["locked", "in_progress", "completed", "settled", "archived"].includes(
+                  trip.status
+                ) && (
+                  <Link
+                    href={`/trips/${trip.id}/manifest`}
+                    className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-stone-900 text-white text-xs font-bold hover:bg-stone-800 transition"
+                  >
+                    <FileText size={14} /> Trip Manifest
+                  </Link>
+                )}
+              <ReportModal
+                targetType="trip"
+                targetId={trip.id}
+                targetLabel={trip.title}
+                compact
+              />
+            </div>
+          </div>
 
-            {/* Secret Safety Guardrail Details */}
-            <div className={`rounded-2xl border p-6 transition ${
-              isMemberOrHost
-                ? "bg-stone-50 border-stone-200 text-stone-800"
-                : "bg-stone-100/60 border-stone-200 text-stone-500"
-            }`}>
-              <div className="flex items-center justify-between mb-3">
-                <div className="flex items-center gap-2 font-bold text-sm text-stone-900">
-                  {isMemberOrHost ? (
-                    <>
-                      <Unlock size={17} className="text-[#155e39]" />
-                      <span>Confidential Logistics (Unlocked for Approved Members)</span>
-                    </>
-                  ) : (
-                    <>
-                      <Lock size={17} className="text-stone-400" />
-                      <span>Confidential Logistics (Hidden on Public Board)</span>
-                    </>
-                  )}
-                </div>
-                <span className={`text-[11px] px-2.5 py-0.5 rounded-full font-semibold ${
-                  isMemberOrHost ? "bg-emerald-100 text-emerald-900" : "bg-stone-200 text-stone-600"
-                }`}>
-                  {isMemberOrHost ? "Unlocked" : "Locked"}
+          <h1 className="text-2xl sm:text-3xl font-black text-stone-900 tracking-tight">
+            {trip.title}
+          </h1>
+
+          <div className="flex flex-wrap gap-4 text-xs text-stone-600 mt-3">
+            <span className="flex items-center gap-1.5">
+              <MapPin size={14} className="text-[#155e39]" /> {destLabel}
+            </span>
+            <span className="flex items-center gap-1.5">
+              <Calendar size={14} className="text-stone-400" />
+              {new Date(trip.startDate).toLocaleDateString()} –{" "}
+              {new Date(trip.endDate).toLocaleDateString()}
+            </span>
+            <span className="flex items-center gap-1.5">
+              <Users size={14} className="text-stone-400" />
+              {trip.memberCount}
+              {trip.maxMembers ? ` / ${trip.maxMembers}` : ""} members
+            </span>
+          </div>
+
+          <div className="mt-5 pt-4 border-t border-stone-100 flex flex-wrap items-center justify-between gap-4">
+            <div className="flex items-center gap-2 text-xs">
+              <span className="text-stone-500">Host:</span>
+              <span className="font-bold text-stone-900">{trip.host.fullName}</span>
+              {trip.host.kycStatus === "verified" && (
+                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 text-[10px] font-bold">
+                  <ShieldCheck size={12} /> ID Reviewed
                 </span>
-              </div>
+              )}
+            </div>
+            <div className="text-right">
+              <span className="text-xs text-stone-500">Total Est. Plan: </span>
+              <span className="text-base font-black text-stone-900">
+                ৳{totalEstimated.toLocaleString()}
+              </span>
+            </div>
+          </div>
+        </div>
 
-              {isMemberOrHost ? (
-                <div className="space-y-3 text-sm mt-3 pt-3 border-t border-stone-200">
-                  <div>
-                    <span className="text-xs text-stone-400 font-medium">Hotel / Cottage Name:</span>
-                    <p className="font-semibold text-stone-900">{trip.hotelName || "Shared inside group chat"}</p>
-                  </div>
-                  <div>
-                    <span className="text-xs text-stone-400 font-medium">Exact Address:</span>
-                    <p className="font-semibold text-stone-900">{trip.hotelAddress || "Shared inside group chat"}</p>
-                  </div>
-                  <div>
-                    <span className="text-xs text-stone-400 font-medium">Meeting Point & Time:</span>
-                    <p className="font-semibold text-stone-900">{trip.meetingPoint || "To be discussed in chat"}</p>
-                  </div>
-                </div>
-              ) : (
-                <p className="text-xs text-stone-500 leading-relaxed mt-1 font-normal">
-                  For traveler safety, exact hotel addresses and meeting spots are hidden on the public board. They will automatically unlock once the host approves your join request.
-                </p>
+        {actionMsg && (
+          <div className="bg-stone-900 text-white px-4 py-3 rounded-xl text-sm flex flex-wrap items-center justify-between gap-2">
+            <span>{actionMsg}</span>
+            {actionMsg.includes("unvoted") && trip.isHost && (
+              <button
+                onClick={() => handleTransition("lock", true)}
+                className="px-3 py-1 rounded-lg bg-amber-500 text-stone-950 text-xs font-bold"
+              >
+                Default Unvoted to Share &amp; Lock
+              </button>
+            )}
+          </div>
+        )}
+
+        {/* Host Lifecycle Controls */}
+        {trip.isHost && !["settled", "cancelled", "archived"].includes(trip.status) && (
+          <div className="bg-white rounded-3xl border border-stone-200 p-5 flex flex-wrap items-center justify-between gap-3">
+            <span className="text-xs font-bold uppercase tracking-wider text-stone-500">
+              Host Controls
+            </span>
+            <div className="flex flex-wrap gap-2">
+              {trip.status === "draft" && (
+                <button
+                  onClick={() => handleTransition("publish")}
+                  className="px-4 py-2 rounded-xl bg-[#155e39] text-white text-xs font-bold"
+                >
+                  Publish Trip
+                </button>
+              )}
+              {(trip.status === "published" || trip.status === "forming") && (
+                <button
+                  onClick={() => handleTransition("lock")}
+                  className="px-4 py-2 rounded-xl bg-stone-900 text-white text-xs font-bold"
+                >
+                  Lock Roster
+                </button>
+              )}
+              {trip.status === "locked" && (
+                <button
+                  onClick={() => handleTransition("start")}
+                  className="px-4 py-2 rounded-xl bg-teal-700 text-white text-xs font-bold"
+                >
+                  Start Trip
+                </button>
+              )}
+              {trip.status === "in_progress" && (
+                <button
+                  onClick={() => handleTransition("complete")}
+                  className="px-4 py-2 rounded-xl bg-emerald-700 text-white text-xs font-bold"
+                >
+                  Complete Trip
+                </button>
+              )}
+              {["published", "forming", "locked"].includes(trip.status) && (
+                <button
+                  onClick={() => setShowCancelBox(!showCancelBox)}
+                  className="px-4 py-2 rounded-xl border border-rose-200 text-rose-700 text-xs font-bold hover:bg-rose-50"
+                >
+                  Cancel Trip
+                </button>
               )}
             </div>
 
-            {/* Host Review & Pending Requests (Visible to Creator) */}
-            {isCreator && trip.joinRequests && trip.joinRequests.length > 0 && (
-              <div className="bg-amber-50/70 border border-amber-200 rounded-2xl p-6 space-y-4">
-                <div className="flex items-center justify-between">
-                  <h3 className="font-bold text-stone-900 text-sm flex items-center gap-2">
-                    <UserCheck size={18} className="text-amber-700" />
-                    Incoming Join Requests ({trip.joinRequests.length})
-                  </h3>
-                  <span className="text-xs bg-amber-100 text-amber-900 px-2 py-0.5 rounded-full font-semibold">
-                    Review Required
-                  </span>
-                </div>
-
-                <div className="space-y-3">
-                  {trip.joinRequests.map((req: any) => (
-                    <div
-                      key={req.id}
-                      className="bg-white p-4 rounded-xl border border-amber-100 shadow-2xs flex flex-col sm:flex-row sm:items-center justify-between gap-3"
-                    >
-                      <div className="flex items-start gap-3">
-                        <UserAvatar name={req.user.name} isVerified={req.user.isVerified} />
-                        <div>
-                          <div className="flex items-center gap-1.5">
-                            <span className="font-semibold text-sm text-stone-900">{req.user.name}</span>
-                            {req.user.isVerified && (
-                              <ShieldCheck size={14} className="text-[#155e39]" />
-                            )}
-                          </div>
-                          {req.message && (
-                            <p className="text-xs text-stone-600 mt-1 italic">&ldquo;{req.message}&rdquo;</p>
-                          )}
-                        </div>
-                      </div>
-
-                      <div className="flex items-center gap-2 self-end sm:self-center">
-                        <button
-                          type="button"
-                          onClick={() => handleRespondRequest(req.id, "accept")}
-                          className="px-3.5 py-1.5 rounded-lg bg-[#155e39] hover:bg-[#114b2d] text-white text-xs font-semibold flex items-center gap-1 cursor-pointer"
-                        >
-                          <CheckCircle size={14} /> Accept
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => handleRespondRequest(req.id, "decline")}
-                          className="px-3.5 py-1.5 rounded-lg bg-stone-100 hover:bg-stone-200 text-stone-700 text-xs font-semibold flex items-center gap-1 cursor-pointer"
-                        >
-                          <XCircle size={14} /> Decline
-                        </button>
-                      </div>
-                    </div>
-                  ))}
-                </div>
+            {showCancelBox && (
+              <div className="w-full pt-3 border-t border-stone-100 flex flex-col sm:flex-row gap-2">
+                <input
+                  type="text"
+                  placeholder="Cancellation reason (required if payments exist)"
+                  value={cancelReason}
+                  onChange={(e) => setCancelReason(e.target.value)}
+                  className="flex-1 px-3 py-2 rounded-xl border border-stone-200 text-xs"
+                />
+                <button
+                  onClick={() => handleTransition("cancel")}
+                  className="px-4 py-2 rounded-xl bg-rose-600 text-white text-xs font-bold"
+                >
+                  Confirm Cancel
+                </button>
               </div>
             )}
           </div>
+        )}
 
-          {/* Right Column: Live Dynamic Cost-Per-Person Calculator & Members */}
-          <div className="lg:col-span-5 space-y-6">
-            {/* The Live Cost Calculator Card */}
-            <div className="bg-stone-900 rounded-2xl p-6 text-white shadow-sm space-y-5">
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-bold uppercase tracking-wider text-stone-300 flex items-center gap-1.5">
-                  <TrendingDown size={16} /> Cost Split Calculator
-                </span>
-                <span className="text-[11px] bg-stone-800 border border-stone-700 px-2 py-0.5 rounded-full text-stone-300">
-                  Live Update
-                </span>
-              </div>
-
-              <div>
-                <div className="text-3xl font-extrabold">
-                  {formatCurrency(perPersonCost)}
-                  <span className="text-xs font-normal text-stone-400 ml-1">/ person</span>
+        {/* Join Request Box for Verified Non-Members */}
+        {!trip.isMember && (
+          <div className="bg-white rounded-3xl border border-stone-200 p-6">
+            {trip.previewOnly ? (
+              <div className="flex items-center justify-between gap-4">
+                <div className="flex items-center gap-2 text-sm text-stone-700">
+                  <Lock size={18} className="text-amber-600" />
+                  <span>Complete KYC verification to view the full plan and request to join.</span>
                 </div>
-                <p className="text-xs text-stone-400 mt-1">
-                  Single traveler cost would be {formatCurrency(soloCost)}
-                </p>
+                <Link
+                  href={session ? "/verify" : "/login"}
+                  className="px-4 py-2 rounded-xl bg-[#155e39] text-white text-xs font-bold shrink-0"
+                >
+                  {session ? "Verify ID" : "Sign In"}
+                </Link>
               </div>
-
-              {/* Interactive Group Simulator */}
-              <div className="bg-stone-800/80 rounded-xl p-4 space-y-3 border border-stone-700">
-                <div className="flex justify-between text-xs text-stone-300 font-medium">
-                  <span>Simulate Group Growth:</span>
-                  <span className="font-bold text-white">{currentMembers} / {trip.maxGroupSize} Travelers</span>
-                </div>
-
-                <div className="flex items-center gap-1.5">
-                  {Array.from({ length: trip.maxGroupSize }, (_, i) => i + 1).map((size) => (
-                    <button
-                      key={size}
-                      type="button"
-                      onClick={() => setSimulatedMembers(size)}
-                      className={`flex-1 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer ${
-                        currentMembers === size
-                          ? "bg-white text-stone-950 shadow-2xs"
-                          : "bg-stone-700/60 hover:bg-stone-700 text-stone-300"
-                      }`}
-                    >
-                      {size}
-                    </button>
-                  ))}
-                </div>
-
-                <div className="pt-2 border-t border-stone-700 flex justify-between text-xs">
-                  <span className="text-stone-400">Single Supplement Saved:</span>
-                  <span className="font-bold text-emerald-400">
-                    {formatCurrency(currentSavings)} ({currentSavingsPercent}%)
-                  </span>
-                </div>
-              </div>
-
-              <div className="text-center text-[11px] text-stone-400">
-                As more verified companions join, your per-person cost drops.
-              </div>
-            </div>
-
-            {/* Confirmed Travel Companions */}
-            <div className="bg-white rounded-2xl border border-stone-200 p-6 space-y-4">
-              <div className="flex items-center justify-between">
-                <h3 className="font-bold text-stone-900 text-sm flex items-center gap-2">
-                  <Users size={16} className="text-[#155e39]" />
-                  Confirmed Companions ({trip.members?.length || 1}/{trip.maxGroupSize})
-                </h3>
-                <span className="text-xs text-stone-400">
-                  {trip.maxGroupSize - (trip.members?.length || 1)} spots left
+            ) : trip.myJoinRequest ? (
+              <div className="text-sm text-stone-700">
+                Your join request status:{" "}
+                <span className="font-bold uppercase text-[#155e39]">
+                  {trip.myJoinRequest.status}
                 </span>
               </div>
-
-              <div className="space-y-3">
-                {/* Host */}
-                <div className="flex items-center justify-between p-3 rounded-xl bg-stone-50 border border-stone-100">
-                  <div className="flex items-center gap-3">
-                    <UserAvatar name={trip.creator.name} isVerified={trip.creator.isVerified} />
-                    <div>
-                      <div className="flex items-center gap-1.5">
-                        <span className="font-semibold text-sm text-stone-800">{trip.creator.name}</span>
-                        {trip.creator.isVerified && (
-                          <ShieldCheck size={14} className="text-[#155e39]" />
-                        )}
-                      </div>
-                      <span className="text-xs text-stone-400">Trip Host</span>
-                    </div>
-                  </div>
-                  <span className="text-xs font-bold text-stone-700 bg-stone-200/80 px-2 py-0.5 rounded-full">
-                    Host
-                  </span>
-                </div>
-
-                {/* Other members */}
-                {trip.members
-                  ?.filter((m: any) => m.userId !== trip.creatorId)
-                  .map((m: any) => (
-                    <div
-                      key={m.id || m.userId}
-                      className="flex items-center justify-between p-3 rounded-xl bg-stone-50 border border-stone-100"
-                    >
-                      <div className="flex items-center gap-3">
-                        <UserAvatar name={m.user.name} isVerified={m.user.isVerified} />
-                        <div>
-                          <div className="flex items-center gap-1.5">
-                            <span className="font-semibold text-sm text-stone-800">{m.user.name}</span>
-                            {m.user.isVerified && (
-                              <ShieldCheck size={14} className="text-[#155e39]" />
-                            )}
-                          </div>
-                          <span className="text-xs text-stone-400">Approved Companion</span>
-                        </div>
-                      </div>
-                      <span className="text-xs text-stone-500">Member</span>
-                    </div>
-                  ))}
-              </div>
-            </div>
-          </div>
-        </div>
-      ) : (
-        /* Tab 2: Group Chat */
-        <div className="bg-white rounded-2xl border border-stone-200 shadow-2xs flex flex-col h-[550px] overflow-hidden">
-          {/* Chat Header */}
-          <div className="p-4 border-b border-stone-100 bg-stone-50 flex items-center justify-between">
-            <div className="flex items-center gap-3">
-              <div className="w-9 h-9 rounded-full bg-stone-900 text-white flex items-center justify-center font-bold text-xs">
-                {trip.destination.slice(0, 2).toUpperCase()}
-              </div>
-              <div>
-                <h3 className="font-bold text-sm text-stone-800">{trip.title}</h3>
-                <p className="text-xs text-stone-400">
-                  {trip.members?.length || 1} verified companions in group discussion
-                </p>
-              </div>
-            </div>
-            <div className="flex items-center gap-1.5 text-xs text-[#155e39] font-semibold">
-              <span className="w-2 h-2 rounded-full bg-[#155e39] animate-pulse" />
-              Live Sync
-            </div>
-          </div>
-
-          {/* Messages Scroll Area */}
-          <div className="flex-1 overflow-y-auto p-4 space-y-4">
-            {messages.length === 0 ? (
-              <div className="text-center py-12 text-stone-400 text-xs">
-                No messages yet. Say hi and start coordinating your trip!
-              </div>
+            ) : ["published", "forming"].includes(trip.status) ? (
+              <form onSubmit={handleJoinRequest} className="space-y-3">
+                <h2 className="text-sm font-bold text-stone-900">Request to Join This Trip</h2>
+                <textarea
+                  rows={2}
+                  value={introMessage}
+                  onChange={(e) => setIntroMessage(e.target.value)}
+                  placeholder="Short intro for the host (travel style, pickup point, etc.)..."
+                  className="w-full px-4 py-2.5 rounded-xl border border-stone-200 text-sm"
+                />
+                <button
+                  type="submit"
+                  className="px-5 py-2.5 rounded-xl bg-[#155e39] hover:bg-[#114b2d] text-white text-xs font-bold transition"
+                >
+                  Send Join Request
+                </button>
+              </form>
             ) : (
-              messages.map((msg) => {
-                const isMe =
-                  msg.user.id === session?.user?.id ||
-                  msg.user.name === "You" ||
-                  (session && msg.user.id === session.user.id);
+              <p className="text-sm text-stone-500">This trip is not accepting new requests.</p>
+            )}
+          </div>
+        )}
 
+        {/* Collaborative Plan & Costs / Ledger & Settlement / Ratings (Members) vs Summary Plan (Non-Members) */}
+        {!trip.previewOnly && trip.isMember && session?.user?.id ? (
+          <div className="space-y-4">
+            <div className="flex flex-wrap gap-2 bg-white rounded-2xl border border-stone-200 p-1.5">
+              {[
+                { id: "plan" as const, label: "Plan & Costs" },
+                { id: "ledger" as const, label: "Ledger & Settlement" },
+                { id: "ratings" as const, label: "Ratings" },
+              ].map((tab) => (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => setActiveTab(tab.id)}
+                  className={`px-4 py-2 rounded-xl text-xs font-bold transition ${
+                    activeTab === tab.id
+                      ? "bg-[#155e39] text-white"
+                      : "text-stone-600 hover:bg-stone-100"
+                  }`}
+                >
+                  {tab.label}
+                </button>
+              ))}
+            </div>
+
+            {activeTab === "plan" && (
+              <PlanAndCostsTab
+                tripId={trip.id}
+                tripStatus={trip.status}
+                currentUserId={session.user.id}
+                viewerRole={trip.viewerRole}
+                lineItems={trip.lineItems}
+                addRequests={trip.addRequests || []}
+                onRefresh={loadTrip}
+              />
+            )}
+
+            {activeTab === "ledger" && (
+              <LedgerAndSettlementTab
+                tripId={trip.id}
+                tripStatus={trip.status}
+                hostId={trip.host.id}
+                currentUserId={session.user.id}
+                viewerRole={trip.viewerRole}
+                lineItems={trip.lineItems}
+                onRefreshTrip={loadTrip}
+              />
+            )}
+
+            {activeTab === "ratings" && (
+              <RatingsTab tripId={trip.id} tripStatus={trip.status} />
+            )}
+          </div>
+        ) : (
+          !trip.previewOnly && (
+            <div className="bg-white rounded-3xl border border-stone-200 p-6">
+              <h2 className="text-base font-bold text-stone-900 mb-4">
+                Planned Line Items ({trip.lineItems.length})
+              </h2>
+              {trip.lineItems.length === 0 ? (
+                <p className="text-xs text-stone-500">No line items added yet.</p>
+              ) : (
+                <div className="divide-y divide-stone-100">
+                  {trip.lineItems.map((item) => (
+                    <div key={item.id} className="py-3 flex items-center justify-between gap-4">
+                      <div>
+                        <p className="text-sm font-semibold text-stone-900">{item.title}</p>
+                        <p className="text-xs text-stone-500">
+                          {item.category} {item.dayNumber ? `· Day ${item.dayNumber}` : ""}
+                        </p>
+                      </div>
+                      <span className="text-sm font-bold text-stone-900">
+                        ৳{item.estimatedTotal.toLocaleString()}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          )
+        )}
+
+        {/* Host: Pending Join Requests */}
+        {trip.isHost && trip.joinRequests.length > 0 && (
+          <div className="bg-white rounded-3xl border border-stone-200 p-6">
+            <h2 className="text-base font-bold text-stone-900 mb-4">
+              Pending Join Requests ({trip.joinRequests.length})
+            </h2>
+            <div className="space-y-4">
+              {trip.joinRequests.map((jr) => {
+                const rep = jr.user.reputation;
+                const totalDisputesLost =
+                  (rep?.disputesLostAsPayer ?? 0) + (rep?.disputesLostAsDisputer ?? 0);
                 return (
                   <div
-                    key={msg.id}
-                    className={`flex items-start gap-2.5 ${isMe ? "flex-row-reverse" : "flex-row"}`}
+                    key={jr.id}
+                    className="p-4 rounded-2xl border border-stone-200 bg-stone-50 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
                   >
-                    <UserAvatar name={msg.user.name} size="sm" showBadge={false} />
-                    <div
-                      className={`max-w-[75%] rounded-2xl p-3 text-sm space-y-1 ${
-                        isMe
-                          ? "bg-stone-900 text-white rounded-tr-none"
-                          : "bg-stone-100 text-stone-800 rounded-tl-none"
-                      }`}
-                    >
-                      {!isMe && (
-                        <div className="text-xs font-bold text-stone-500">
-                          {msg.user.name}
-                        </div>
-                      )}
-                      <p className="leading-relaxed">{msg.content}</p>
-                      <div
-                        className={`text-[10px] text-right ${
-                          isMe ? "text-stone-400" : "text-stone-400"
-                        }`}
-                      >
-                        {timeAgo(msg.createdAt)}
+                    <div>
+                      <div className="flex items-center gap-2">
+                        <Link
+                          href={`/users/${jr.user.id}`}
+                          className="font-bold text-sm text-stone-900 hover:text-[#155e39] hover:underline"
+                        >
+                          {jr.user.fullName}
+                        </Link>
+                        {jr.user.kycStatus === "verified" && (
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 text-[10px] font-bold">
+                            <ShieldCheck size={11} /> ID Reviewed
+                          </span>
+                        )}
                       </div>
+                      <p className="text-xs text-stone-500 mt-1">
+                        Trips: {rep?.tripsCompleted ?? 0} · Rating:{" "}
+                        {rep ? Number(rep.avgRating).toFixed(1) : "0.0"} · Disputes lost:{" "}
+                        {totalDisputesLost}
+                      </p>
+                      {jr.introMessage && (
+                        <p className="text-xs text-stone-700 mt-2 italic">
+                          &ldquo;{jr.introMessage}&rdquo;
+                        </p>
+                      )}
+                    </div>
+                    <div className="flex gap-2 shrink-0">
+                      <button
+                        onClick={() => handleRespondRequest(jr.id, "reject")}
+                        className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl border border-rose-200 bg-white text-rose-700 text-xs font-bold"
+                      >
+                        <X size={14} /> Reject
+                      </button>
+                      <button
+                        onClick={() => handleRespondRequest(jr.id, "accept")}
+                        className="inline-flex items-center gap-1 px-3.5 py-1.5 rounded-xl bg-[#155e39] text-white text-xs font-bold"
+                      >
+                        <Check size={14} /> Accept
+                      </button>
                     </div>
                   </div>
                 );
-              })
-            )}
-          </div>
-
-          {/* Message Input Box */}
-          <form
-            onSubmit={handleSendMessage}
-            className="p-3 border-t border-stone-100 flex items-center gap-2 bg-white"
-          >
-            <input
-              type="text"
-              placeholder="Discuss departure times, tickets, cottage split..."
-              value={newMessage}
-              onChange={(e) => setNewMessage(e.target.value)}
-              className="flex-1 px-4 py-2.5 rounded-xl border border-stone-200 text-sm focus:outline-none focus:ring-2 focus:ring-stone-900 text-stone-800"
-            />
-            <button
-              type="submit"
-              disabled={sendingMessage || !newMessage.trim()}
-              className="px-4 py-2.5 rounded-xl bg-stone-900 hover:bg-stone-800 text-white font-semibold text-xs transition disabled:opacity-50 flex items-center gap-1.5 cursor-pointer"
-            >
-              <Send size={15} />
-              Send
-            </button>
-          </form>
-        </div>
-      )}
-
-      {/* Join Request Modal */}
-      {showJoinModal && (
-        <div className="fixed inset-0 bg-black/60 backdrop-blur-xs z-50 flex items-center justify-center p-4">
-          <div className="bg-white rounded-3xl max-w-md w-full p-6 sm:p-8 space-y-6 shadow-xl relative animate-in fade-in zoom-in-95 duration-200">
-            <div>
-              <div className="w-10 h-10 rounded-xl bg-stone-100 text-stone-800 flex items-center justify-center mb-3">
-                <UserCheck size={20} />
-              </div>
-              <h3 className="text-xl font-bold text-stone-900">
-                Request to Join Trip
-              </h3>
-              <p className="text-xs text-stone-500 mt-1">
-                Your NID verified badge will be presented to the host ({trip.creator.name}).
-              </p>
+              })}
             </div>
-
-            {joinError && (
-              <div className="p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-semibold">
-                {joinError}
-              </div>
-            )}
-
-            {joinSuccess ? (
-              <div className="p-4 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-center space-y-1">
-                <CheckCircle size={24} className="mx-auto text-[#155e39]" />
-                <p className="font-bold text-sm">Request sent to host!</p>
-                <p className="text-xs text-stone-600">The host will review your profile and companion note.</p>
-              </div>
-            ) : (
-              <form onSubmit={handleSendJoinRequest} className="space-y-4">
-                <div>
-                  <label className="block text-xs font-semibold text-stone-700 mb-1.5">
-                    Introduction Note to Host *
-                  </label>
-                  <textarea
-                    rows={3}
-                    required
-                    placeholder="Tell the host about your travel style, schedule flexibility, and why you'd like to join..."
-                    value={joinMessage}
-                    onChange={(e) => setJoinMessage(e.target.value)}
-                    className="w-full px-3 py-2.5 rounded-xl border border-stone-200 text-stone-800 text-sm focus:outline-none focus:ring-2 focus:ring-stone-900"
-                  />
-                </div>
-
-                <div className="flex items-center justify-end gap-3 pt-2">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setShowJoinModal(false);
-                      setJoinError("");
-                    }}
-                    className="px-4 py-2.5 rounded-xl text-stone-600 hover:bg-stone-100 text-xs font-semibold transition cursor-pointer"
-                  >
-                    Cancel
-                  </button>
-                  <button
-                    type="submit"
-                    disabled={submittingJoin}
-                    className="px-5 py-2.5 rounded-xl bg-stone-900 hover:bg-stone-800 text-white text-xs font-bold transition disabled:opacity-50 cursor-pointer"
-                  >
-                    {submittingJoin ? "Sending..." : "Submit Request"}
-                  </button>
-                </div>
-              </form>
-            )}
           </div>
-        </div>
-      )}
-    </div>
-  );
-}
+        )}
 
-export default function TripDetailPage(props: {
-  params: Promise<{ id: string }>;
-}) {
-  return (
-    <Suspense
-      fallback={
-        <div className="max-w-4xl mx-auto px-4 py-20 text-center space-y-3">
-          <div className="w-8 h-8 border-3 border-stone-900 border-t-transparent rounded-full animate-spin mx-auto" />
-          <p className="text-stone-500 text-sm">Loading trip details...</p>
-        </div>
-      }
-    >
-      <TripDetailContent {...props} />
-    </Suspense>
+        {/* Active Members List (Members Only) */}
+        {trip.isMember && (
+          <div className="bg-white rounded-3xl border border-stone-200 p-6">
+            <div className="flex items-center justify-between mb-4">
+              <h2 className="text-base font-bold text-stone-900">
+                Active Members ({trip.members.length})
+              </h2>
+              {!trip.isHost && ["published", "forming", "locked"].includes(trip.status) && (
+                <button
+                  onClick={handleLeave}
+                  className="text-xs font-bold text-rose-600 hover:underline"
+                >
+                  Leave Trip
+                </button>
+              )}
+            </div>
+            <div className="divide-y divide-stone-100">
+              {trip.members.map((m) => (
+                <div key={m.userId} className="py-3 flex items-center justify-between gap-3">
+                  <div className="flex items-center gap-2">
+                    <span className="text-sm font-semibold text-stone-900">
+                      {m.user.fullName}
+                    </span>
+                    <span className="px-2 py-0.5 rounded-full bg-stone-100 text-stone-700 text-[10px] font-bold uppercase">
+                      {m.role}
+                    </span>
+                  </div>
+                  {trip.isHost && m.userId !== trip.host.id && (
+                    <div className="flex items-center gap-2">
+                      {m.role === "member" ? (
+                        <button
+                          onClick={() =>
+                            handleMemberAction(m.userId, "promote_moderator")
+                          }
+                          className="inline-flex items-center gap-1 text-[11px] font-bold text-stone-600 hover:text-[#155e39]"
+                        >
+                          <Crown size={12} /> Make Mod
+                        </button>
+                      ) : (
+                        <button
+                          onClick={() =>
+                            handleMemberAction(m.userId, "demote_member")
+                          }
+                          className="text-[11px] font-bold text-stone-500 hover:text-stone-800"
+                        >
+                          Demote
+                        </button>
+                      )}
+                      {["published", "forming", "locked"].includes(trip.status) && (
+                        <button
+                          onClick={() => handleMemberAction(m.userId, "kick")}
+                          className="inline-flex items-center gap-1 text-[11px] font-bold text-rose-600 hover:underline"
+                        >
+                          <UserMinus size={12} /> Kick
+                        </button>
+                      )}
+                      {trip.status === "in_progress" && (
+                        <button
+                          onClick={() =>
+                            handleMemberAction(m.userId, "depart_mid_trip")
+                          }
+                          className="text-[11px] font-bold text-amber-700 hover:underline"
+                        >
+                          Mark Departed
+                        </button>
+                      )}
+                    </div>
+                  )}
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+      </div>
+    </div>
   );
 }

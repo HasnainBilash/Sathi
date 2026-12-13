@@ -210,16 +210,21 @@ export default function TripsDiscoveryPage() {
                       </span>
                     </div>
 
-                    <button
-                      onClick={() => handleActionClick("request to join this trip")}
-                      className={`w-full py-2.5 rounded-xl text-xs font-bold transition ${
-                        isVerified
-                          ? "bg-[#155e39] hover:bg-[#114b2d] text-white"
-                          : "bg-stone-100 hover:bg-stone-200 text-stone-700"
-                      }`}
-                    >
-                      {isVerified ? "View & Request to Join" : "Verify ID to Join"}
-                    </button>
+                    {isVerified ? (
+                      <Link
+                        href={`/trips/${trip.id}`}
+                        className="block text-center w-full py-2.5 rounded-xl text-xs font-bold transition bg-[#155e39] hover:bg-[#114b2d] text-white"
+                      >
+                        View &amp; Request to Join
+                      </Link>
+                    ) : (
+                      <button
+                        onClick={() => handleActionClick("request to join this trip")}
+                        className="w-full py-2.5 rounded-xl text-xs font-bold transition bg-stone-100 hover:bg-stone-200 text-stone-700"
+                      >
+                        Verify ID to Join
+                      </button>
+                    )}
                   </div>
                 </div>
               );

@@ -1,558 +1,556 @@
 "use client";
 
-import { useState, useMemo, useEffect, Suspense } from "react";
-import { useRouter } from "next/navigation";
+import { useState, useEffect } from "react";
 import { useSession } from "next-auth/react";
+import { useRouter } from "next/navigation";
 import Link from "next/link";
-import {
-  MapPin,
-  Calendar as CalendarIcon,
-  DollarSign,
-  Users,
-  Compass,
-  Lock,
-  ArrowLeft,
-  ShieldCheck,
-  Info,
-  Clock,
-  Sparkles,
-  Building,
-  Navigation,
-} from "lucide-react";
-import { formatCurrency, formatDate } from "@/lib/utils";
-import CostSplitCalculator from "@/components/CostSplitCalculator";
-import { CostItem } from "@/types/costs";
+import { Plus, Trash2, Lock, Sparkles, Flag } from "lucide-react";
 
-function NewTripContent() {
+interface DraftItem {
+  title: string;
+  category: "transport" | "accommodation" | "food" | "activity" | "other";
+  dayNumber: string;
+  estimatedTotal: string;
+  confidence?: "low" | "medium" | "high";
+  rangeMin?: number;
+  rangeMax?: number;
+  note?: string;
+  flaggedOutdated?: boolean;
+}
+
+export default function NewTripPage() {
+  const { data: session, status } = useSession();
   const router = useRouter();
-  const { data: session } = useSession();
 
-  const [todayStr, setTodayStr] = useState("");
-  useEffect(() => {
-    setTodayStr(new Date().toISOString().split("T")[0]);
-  }, []);
+  const [title, setTitle] = useState("");
+  const [destination, setDestination] = useState("");
+  const [startDate, setStartDate] = useState("");
+  const [endDate, setEndDate] = useState("");
+  const [maxMembers, setMaxMembers] = useState("8");
+  const [genderPreference, setGenderPreference] = useState<
+    "mixed" | "women_only" | "men_only"
+  >("mixed");
+  const [joinDeadline, setJoinDeadline] = useState("");
+  const [ackHours, setAckHours] = useState("48");
 
-  const [form, setForm] = useState({
-    title: "",
-    destination: "Cox's Bazar",
-    customDestination: "",
-    description: "",
-    startDate: "",
-    endDate: "",
-    budgetPerPerson: "5000",
-    maxGroupSize: "4",
-    pace: "MODERATE",
-    roomSharing: "FLEXIBLE",
-    // Private details
-    hotelName: "",
-    hotelAddress: "",
-    meetingPoint: "",
-  });
+  const [items, setItems] = useState<DraftItem[]>([
+    { title: "Group Transport", category: "transport", dayNumber: "1", estimatedTotal: "8000" },
+  ]);
 
-  const [loading, setLoading] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
-  const [costItems, setCostItems] = useState<CostItem[]>([]);
+  const [aiPrompt, setAiPrompt] = useState("");
+  const [aiLoading, setAiLoading] = useState(false);
+  const [aiSummary, setAiSummary] = useState("");
+  const [aiCredits, setAiCredits] = useState<{
+    remaining: number;
+    monthlyLimit: number;
+    tierLabel: string;
+  } | null>(null);
 
-  const handleCostItemsChange = (items: CostItem[], perPersonBudget: number) => {
-    setCostItems(items);
-    if (perPersonBudget > 0) {
-      setForm((prev) => ({
-        ...prev,
-        budgetPerPerson: String(perPersonBudget),
-      }));
+  useEffect(() => {
+    if (status === "unauthenticated") {
+      router.push("/login");
     }
-  };
+  }, [status, router]);
 
-  const destinations = [
-    "Cox's Bazar",
-    "Sajek Valley",
-    "Srimangal",
-    "Bandarban",
-    "Tanguar Haor",
-    "Sylhet",
-    "Sundarbans",
-    "Saint Martin",
-    "Kuakata",
-    "Other",
-  ];
-
-  // Quick Date Presets
-  const setDatePreset = (preset: "thisWeekend" | "nextWeekend" | "nextWeek") => {
-    const today = new Date();
-    const dayOfWeek = today.getDay(); // 0 is Sunday, 5 is Friday
-
-    if (preset === "thisWeekend") {
-      // Find upcoming Friday
-      const daysUntilFriday = (5 - dayOfWeek + 7) % 7 || 7;
-      const start = new Date(today);
-      start.setDate(today.getDate() + daysUntilFriday);
-      const end = new Date(start);
-      end.setDate(start.getDate() + 2); // Sunday
-      setForm((prev) => ({
-        ...prev,
-        startDate: start.toISOString().split("T")[0],
-        endDate: end.toISOString().split("T")[0],
-      }));
-    } else if (preset === "nextWeekend") {
-      const daysUntilFriday = ((5 - dayOfWeek + 7) % 7 || 7) + 7;
-      const start = new Date(today);
-      start.setDate(today.getDate() + daysUntilFriday);
-      const end = new Date(start);
-      end.setDate(start.getDate() + 2);
-      setForm((prev) => ({
-        ...prev,
-        startDate: start.toISOString().split("T")[0],
-        endDate: end.toISOString().split("T")[0],
-      }));
-    } else if (preset === "nextWeek") {
-      const start = new Date(today);
-      start.setDate(today.getDate() + 7);
-      const end = new Date(start);
-      end.setDate(start.getDate() + 4);
-      setForm((prev) => ({
-        ...prev,
-        startDate: start.toISOString().split("T")[0],
-        endDate: end.toISOString().split("T")[0],
-      }));
+  useEffect(() => {
+    if (status === "authenticated" && session?.user?.kycStatus === "verified") {
+      fetch("/api/ai/draft-plan")
+        .then((r) => (r.ok ? r.json() : null))
+        .then((data) => {
+          if (data) {
+            setAiCredits({
+              remaining: data.remaining,
+              monthlyLimit: data.monthlyLimit,
+              tierLabel: data.tierLabel,
+            });
+          }
+        })
+        .catch(() => {});
     }
-  };
+  }, [status, session]);
 
-  // Calculate duration
-  const tripDuration = useMemo(() => {
-    if (!form.startDate || !form.endDate) return null;
-    const start = new Date(form.startDate);
-    const end = new Date(form.endDate);
-    const diffTime = end.getTime() - start.getTime();
-    const diffDays = Math.round(diffTime / (1000 * 3600 * 24)) + 1;
-    if (diffDays <= 0) return "Invalid date range";
-    const nights = Math.max(0, diffDays - 1);
-    return `${diffDays} Days, ${nights} Night${nights !== 1 ? "s" : ""}`;
-  }, [form.startDate, form.endDate]);
-
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const handleGenerateAiPlan = async () => {
     setError("");
-
-    if (!session) {
-      router.push("/login?callbackUrl=/trips/new");
-      return;
-    }
-
-    const destination =
-      form.destination === "Other"
-        ? form.customDestination.trim()
-        : form.destination;
-
-    if (!destination) {
-      setError("Please specify a destination");
-      return;
-    }
-
-    if (!form.startDate || !form.endDate) {
-      setError("Please select trip dates");
-      return;
-    }
-
-    if (new Date(form.endDate) < new Date(form.startDate)) {
-      setError("End date cannot be earlier than start date");
-      return;
-    }
-
-    setLoading(true);
-
+    setAiSummary("");
+    setAiLoading(true);
     try {
-      const res = await fetch("/api/trips", {
+      const msPerDay = 1000 * 60 * 60 * 24;
+      const days =
+        startDate && endDate
+          ? Math.max(
+              1,
+              Math.round(
+                (new Date(endDate).getTime() - new Date(startDate).getTime()) /
+                  msPerDay
+              ) + 1
+            )
+          : 3;
+
+      const res = await fetch("/api/ai/draft-plan", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          title: form.title,
-          destination,
-          description: form.description,
-          startDate: form.startDate,
-          endDate: form.endDate,
-          budgetPerPerson: parseFloat(form.budgetPerPerson),
-          maxGroupSize: parseInt(form.maxGroupSize),
-          pace: form.pace,
-          roomSharing: form.roomSharing,
-          hotelName: form.hotelName || undefined,
-          hotelAddress: form.hotelAddress || undefined,
-          meetingPoint: form.meetingPoint || undefined,
-          costBreakdown: costItems.length > 0 ? costItems : undefined,
+          destination: destination || "Sajek Valley",
+          days,
+          groupSize: Number(maxMembers) || 6,
+          prompt: aiPrompt,
+          existingItems: items
+            .filter((i) => i.title.trim())
+            .map((i) => ({
+              title: i.title,
+              category: i.category,
+              estimatedTotal: Number(i.estimatedTotal) || 0,
+            })),
         }),
       });
-
       const data = await res.json();
-
       if (!res.ok) {
-        setError(data.error || "Failed to create trip");
-        setLoading(false);
+        setError(data.error || "Unable to generate AI plan.");
+        if (typeof data.remaining === "number" && aiCredits) {
+          setAiCredits({ ...aiCredits, remaining: data.remaining });
+        }
         return;
       }
 
-      router.push(`/trips/${data.id}`);
+      const generated: DraftItem[] = (data.plan?.items || []).map(
+        (it: {
+          title: string;
+          category: DraftItem["category"];
+          dayNumber: number;
+          estimatedTotal: number;
+          confidence: "low" | "medium" | "high";
+          rangeMin: number;
+          rangeMax: number;
+          note: string;
+        }) => ({
+          title: it.title,
+          category: it.category,
+          dayNumber: String(it.dayNumber || 1),
+          estimatedTotal: String(it.estimatedTotal || 0),
+          confidence: it.confidence,
+          rangeMin: it.rangeMin,
+          rangeMax: it.rangeMax,
+          note: it.note,
+          flaggedOutdated: false,
+        })
+      );
+      if (generated.length > 0) {
+        setItems(generated);
+      }
+      setAiSummary(data.plan?.summary || "");
+      if (typeof data.remaining === "number") {
+        setAiCredits({
+          remaining: data.remaining,
+          monthlyLimit: data.monthlyLimit ?? aiCredits?.monthlyLimit ?? 3,
+          tierLabel: data.tierLabel ?? aiCredits?.tierLabel ?? "Free",
+        });
+      }
     } catch {
-      setError("Something went wrong");
-      setLoading(false);
+      setError("Network error while calling AI planner.");
+    } finally {
+      setAiLoading(false);
+    }
+  };
+
+  if (status === "loading") {
+    return (
+      <div className="min-h-[70vh] flex items-center justify-center bg-[#fafaf9]">
+        <p className="text-sm text-stone-500">Loading...</p>
+      </div>
+    );
+  }
+
+  if (session?.user?.kycStatus !== "verified") {
+    return (
+      <div className="min-h-[70vh] flex items-center justify-center bg-[#fafaf9] px-4">
+        <div className="max-w-md bg-white rounded-3xl border border-stone-200 p-8 text-center">
+          <Lock className="mx-auto text-amber-600 mb-3" size={28} />
+          <h1 className="text-xl font-bold text-stone-900">KYC Verification Required</h1>
+          <p className="text-sm text-stone-600 mt-2 mb-5">
+            Only ID-reviewed travelers can post group trips.
+          </p>
+          <Link
+            href="/verify"
+            className="inline-block px-5 py-2.5 rounded-xl bg-[#155e39] text-white text-sm font-bold"
+          >
+            Complete KYC Verification
+          </Link>
+        </div>
+      </div>
+    );
+  }
+
+  const addItem = () => {
+    setItems([
+      ...items,
+      { title: "", category: "other", dayNumber: "1", estimatedTotal: "" },
+    ]);
+  };
+
+  const removeItem = (idx: number) => {
+    setItems(items.filter((_, i) => i !== idx));
+  };
+
+  const updateItem = (idx: number, patch: Partial<DraftItem>) => {
+    setItems(items.map((item, i) => (i === idx ? { ...item, ...patch } : item)));
+  };
+
+  const handleSubmit = async (publishNow: boolean) => {
+    setError("");
+    if (!title.trim() || !destination.trim() || !startDate || !endDate) {
+      setError("Please fill in title, destination, start date, and end date.");
+      return;
+    }
+
+    const validItems = items
+      .filter((i) => i.title.trim() && Number(i.estimatedTotal) >= 0)
+      .map((i) => ({
+        title: i.title.trim(),
+        category: i.category,
+        dayNumber: i.dayNumber ? Number(i.dayNumber) : null,
+        estimatedTotal: Number(i.estimatedTotal),
+      }));
+
+    if (publishNow && validItems.length < 1) {
+      setError("Add at least 1 line item with an estimated cost before publishing.");
+      return;
+    }
+
+    setSubmitting(true);
+    try {
+      const destArray = destination
+        .split(",")
+        .map((s) => s.trim())
+        .filter(Boolean);
+
+      const createRes = await fetch("/api/trips", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          title,
+          destination: destArray,
+          startDate,
+          endDate,
+          maxMembers: maxMembers ? Number(maxMembers) : null,
+          genderPreference,
+          joinDeadline: joinDeadline || undefined,
+          paymentAckDeadlineHours: Number(ackHours) || 48,
+          lineItems: validItems,
+        }),
+      });
+
+      const createData = await createRes.json();
+      if (!createRes.ok) {
+        setError(createData.error || "Failed to create trip");
+        return;
+      }
+
+      const tripId = createData.trip.id;
+
+      if (publishNow) {
+        const pubRes = await fetch(`/api/trips/${tripId}/transition`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ action: "publish" }),
+        });
+        const pubData = await pubRes.json();
+        if (!pubRes.ok) {
+          setError(pubData.error || "Saved as draft, but publish failed");
+          router.push(`/trips/${tripId}`);
+          return;
+        }
+      }
+
+      router.push(`/trips/${tripId}`);
+    } catch {
+      setError("Network error while creating trip");
+    } finally {
+      setSubmitting(false);
     }
   };
 
   return (
-    <div className="max-w-3xl mx-auto px-4 py-8">
-      <Link
-        href="/trips"
-        className="inline-flex items-center gap-1.5 text-sm font-medium text-slate-500 hover:text-emerald-600 mb-6 transition"
-      >
-        <ArrowLeft size={16} /> Back to Trip Board
-      </Link>
-
-      <div className="bg-white rounded-3xl border border-slate-200/80 shadow-sm p-6 sm:p-10 space-y-8">
-        <div>
-          <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-50 text-emerald-700 text-xs font-semibold mb-2">
-            <Compass size={14} /> New Trip Post
-          </div>
-          <h1 className="text-2xl sm:text-3xl font-bold text-slate-900">
-            Post a Trip & Find Travel Partners
-          </h1>
-          <p className="text-slate-500 text-sm mt-1">
-            Fill in your travel plan. Verified travelers across Bangladesh can view your post and request to join.
-          </p>
-        </div>
+    <div className="min-h-[85vh] bg-[#fafaf9] py-10 px-4">
+      <div className="max-w-2xl mx-auto">
+        <h1 className="text-2xl font-black text-stone-900 tracking-tight mb-1">
+          Post a Group Trip
+        </h1>
+        <p className="text-sm text-stone-600 mb-6">
+          Build an itemized plan with transparent BDT estimates. You can save as a draft or publish right away.
+        </p>
 
         {error && (
-          <div className="p-4 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-sm font-medium">
+          <div className="mb-5 bg-rose-50 border border-rose-200 text-rose-700 px-4 py-3 rounded-xl text-sm">
             {error}
           </div>
         )}
 
-        <form onSubmit={handleSubmit} className="space-y-6">
-          {/* Trip Title */}
-          <div>
-            <label className="block text-sm font-semibold text-slate-800 mb-1.5">
-              Trip Title *
-            </label>
-            <input
-              type="text"
-              required
-              placeholder="e.g. 3-Day Relaxed Trip to Sajek Cloud Cottage"
-              value={form.title}
-              onChange={(e) => setForm({ ...form, title: e.target.value })}
-              className="w-full px-4 py-3 rounded-xl border border-slate-300 text-slate-900 bg-white placeholder:text-slate-400 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500 font-medium"
-            />
-          </div>
-
-          {/* Destination */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <div className="bg-white rounded-3xl border border-stone-200 p-6 sm:p-8 space-y-6">
+          {/* Step 1: Basic Info */}
+          <div className="space-y-4">
+            <h2 className="text-sm font-black uppercase tracking-wider text-stone-500">
+              1. Basic Trip Info
+            </h2>
             <div>
-              <label className="block text-sm font-semibold text-slate-800 mb-1.5">
-                Destination in Bangladesh *
-              </label>
-              <select
-                value={form.destination}
-                onChange={(e) => setForm({ ...form, destination: e.target.value })}
-                className="w-full px-4 py-3 rounded-xl border border-slate-300 text-slate-900 bg-white text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500 font-medium"
-              >
-                {destinations.map((d) => (
-                  <option key={d} value={d}>
-                    {d}
-                  </option>
-                ))}
-              </select>
+              <label className="block text-xs font-bold text-stone-700 mb-1">Trip Title *</label>
+              <input
+                type="text"
+                value={title}
+                onChange={(e) => setTitle(e.target.value)}
+                placeholder="e.g. Bandarban Boga Lake & Keokradong Trek"
+                className="w-full px-4 py-2.5 rounded-xl border border-stone-200 text-sm"
+              />
             </div>
-
-            {form.destination === "Other" && (
-              <div>
-                <label className="block text-sm font-semibold text-slate-800 mb-1.5">
-                  Specify Location *
-                </label>
-                <input
-                  type="text"
-                  required
-                  placeholder="e.g. Nijhum Dwip, Tetulia"
-                  value={form.customDestination}
-                  onChange={(e) =>
-                    setForm({ ...form, customDestination: e.target.value })
-                  }
-                  className="w-full px-4 py-3 rounded-xl border border-slate-300 text-slate-900 bg-white placeholder:text-slate-400 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500 font-medium"
-                />
-              </div>
-            )}
-          </div>
-
-          {/* DATES WITH CALENDAR PICKER & QUICK PRESETS */}
-          <div className="bg-slate-50/70 border border-slate-200 rounded-2xl p-4 sm:p-5 space-y-4">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-              <label className="block text-sm font-bold text-slate-900 flex items-center gap-1.5">
-                <CalendarIcon size={16} className="text-emerald-600" />
-                Select Trip Dates *
+            <div>
+              <label className="block text-xs font-bold text-stone-700 mb-1">
+                Destinations (comma-separated) *
               </label>
-
-              {/* Quick Preset Buttons */}
-              <div className="flex items-center gap-1.5 overflow-x-auto pb-1 text-xs">
-                <span className="text-slate-400 font-medium mr-1">Presets:</span>
-                <button
-                  type="button"
-                  onClick={() => setDatePreset("thisWeekend")}
-                  className="px-2.5 py-1 rounded-lg bg-white border border-slate-200 hover:border-emerald-500 text-slate-700 hover:text-emerald-700 font-semibold transition whitespace-nowrap shadow-2xs"
-                >
-                  This Weekend
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setDatePreset("nextWeekend")}
-                  className="px-2.5 py-1 rounded-lg bg-white border border-slate-200 hover:border-emerald-500 text-slate-700 hover:text-emerald-700 font-semibold transition whitespace-nowrap shadow-2xs"
-                >
-                  Next Weekend
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setDatePreset("nextWeek")}
-                  className="px-2.5 py-1 rounded-lg bg-white border border-slate-200 hover:border-emerald-500 text-slate-700 hover:text-emerald-700 font-semibold transition whitespace-nowrap shadow-2xs"
-                >
-                  Next Week
-                </button>
-              </div>
+              <input
+                type="text"
+                value={destination}
+                onChange={(e) => setDestination(e.target.value)}
+                placeholder="e.g. Ruma, Boga Lake, Keokradong"
+                className="w-full px-4 py-2.5 rounded-xl border border-stone-200 text-sm"
+              />
             </div>
-
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
-                <span className="block text-xs font-semibold text-slate-600 mb-1">
-                  Start Date (Departure)
-                </span>
-                <div className="relative">
-                  <input
-                    type="date"
-                    required
-                    min={todayStr}
-                    value={form.startDate}
-                    onChange={(e) => setForm({ ...form, startDate: e.target.value })}
-                    className="w-full px-4 py-2.5 rounded-xl border border-slate-300 text-slate-950 bg-white font-semibold text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500 shadow-2xs"
-                  />
-                </div>
+                <label className="block text-xs font-bold text-stone-700 mb-1">Start Date *</label>
+                <input
+                  type="date"
+                  value={startDate}
+                  onChange={(e) => setStartDate(e.target.value)}
+                  className="w-full px-4 py-2.5 rounded-xl border border-stone-200 text-sm"
+                />
               </div>
-
               <div>
-                <span className="block text-xs font-semibold text-slate-600 mb-1">
-                  End Date (Return)
-                </span>
-                <div className="relative">
-                  <input
-                    type="date"
-                    required
-                    min={form.startDate || todayStr}
-                    value={form.endDate}
-                    onChange={(e) => setForm({ ...form, endDate: e.target.value })}
-                    className="w-full px-4 py-2.5 rounded-xl border border-slate-300 text-slate-950 bg-white font-semibold text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500 shadow-2xs"
-                  />
-                </div>
+                <label className="block text-xs font-bold text-stone-700 mb-1">End Date *</label>
+                <input
+                  type="date"
+                  value={endDate}
+                  onChange={(e) => setEndDate(e.target.value)}
+                  className="w-full px-4 py-2.5 rounded-xl border border-stone-200 text-sm"
+                />
               </div>
             </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div>
+                <label className="block text-xs font-bold text-stone-700 mb-1">
+                  Max Members (leave blank for no limit)
+                </label>
+                <input
+                  type="number"
+                  min="2"
+                  value={maxMembers}
+                  onChange={(e) => setMaxMembers(e.target.value)}
+                  className="w-full px-4 py-2.5 rounded-xl border border-stone-200 text-sm"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-bold text-stone-700 mb-1">
+                  Gender Preference
+                </label>
+                <select
+                  value={genderPreference}
+                  onChange={(e) =>
+                    setGenderPreference(
+                      e.target.value as "mixed" | "women_only" | "men_only"
+                    )
+                  }
+                  className="w-full px-4 py-2.5 rounded-xl border border-stone-200 text-sm bg-white"
+                >
+                  <option value="mixed">Mixed</option>
+                  <option value="women_only">Women-Only</option>
+                  <option value="men_only">Men-Only</option>
+                </select>
+              </div>
+            </div>
+          </div>
 
-            {/* Live Duration Preview Badge */}
-            {tripDuration && (
-              <div className="flex items-center gap-2 text-xs font-bold text-emerald-800 bg-emerald-100/70 px-3 py-1.5 rounded-lg border border-emerald-200/80">
-                <Clock size={14} className="text-emerald-700" />
-                <span>Estimated Duration: {tripDuration}</span>
-                {form.startDate && form.endDate && (
-                  <span className="font-normal text-emerald-900 ml-auto">
-                    ({formatDate(form.startDate)} – {formatDate(form.endDate)})
+          {/* Step 2: Initial Line Items */}
+          <div className="space-y-3 pt-4 border-t border-stone-100">
+            <div className="flex items-center justify-between">
+              <h2 className="text-sm font-black uppercase tracking-wider text-stone-500">
+                2. Initial Plan &amp; Cost Estimates (BDT)
+              </h2>
+              <button
+                type="button"
+                onClick={addItem}
+                className="inline-flex items-center gap-1 text-xs font-bold text-[#155e39] hover:underline"
+              >
+                <Plus size={14} /> Add Item
+              </button>
+            </div>
+
+            {/* Host-Only AI Itinerary Planner */}
+            <div className="rounded-2xl border border-emerald-200 bg-emerald-50/50 p-4 space-y-2.5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="inline-flex items-center gap-1.5 text-xs font-bold text-emerald-900">
+                  <Sparkles size={14} className="text-[#155e39]" /> AI Itinerary Assistant (Host-Only)
+                </span>
+                {aiCredits && (
+                  <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-white border border-emerald-200 text-emerald-800">
+                    {aiCredits.tierLabel}: {aiCredits.remaining}/{aiCredits.monthlyLimit} credits left
                   </span>
                 )}
               </div>
-            )}
+              <div className="flex flex-col sm:flex-row gap-2">
+                <input
+                  type="text"
+                  value={aiPrompt}
+                  onChange={(e) => setAiPrompt(e.target.value)}
+                  placeholder="e.g. Budget 3-day Sajek trip from Dhaka with Chander Gari & hilltop resort"
+                  className="flex-1 px-3 py-2 rounded-xl border border-emerald-200 bg-white text-xs"
+                />
+                <button
+                  type="button"
+                  disabled={aiLoading}
+                  onClick={handleGenerateAiPlan}
+                  className="px-4 py-2 rounded-xl bg-[#155e39] text-white text-xs font-bold hover:bg-[#114b2d] disabled:opacity-50 shrink-0"
+                >
+                  {aiLoading ? "Planning..." : "Generate Draft"}
+                </button>
+              </div>
+              {aiSummary && (
+                <p className="text-[11px] text-emerald-900 leading-relaxed">{aiSummary}</p>
+              )}
+              {aiCredits && aiCredits.remaining === 0 && (
+                <p className="text-[11px] font-semibold text-amber-800">
+                  You&apos;ve used all monthly AI credits on {aiCredits.tierLabel}. Edit items manually below or upgrade to Plus/Pro.
+                </p>
+              )}
+            </div>
+
+            {items.map((item, idx) => (
+              <div key={idx} className="space-y-1.5 bg-stone-50 p-3 rounded-xl border border-stone-200">
+                <div className="grid grid-cols-1 sm:grid-cols-12 gap-2 items-center">
+                  <input
+                    type="text"
+                    placeholder="Item title"
+                    value={item.title}
+                    onChange={(e) => updateItem(idx, { title: e.target.value })}
+                    className="sm:col-span-5 px-3 py-2 rounded-lg border border-stone-200 text-xs bg-white"
+                  />
+                  <select
+                    value={item.category}
+                    onChange={(e) =>
+                      updateItem(idx, {
+                        category: e.target.value as DraftItem["category"],
+                      })
+                    }
+                    className="sm:col-span-3 px-2 py-2 rounded-lg border border-stone-200 text-xs bg-white"
+                  >
+                    <option value="transport">Transport</option>
+                    <option value="accommodation">Stay</option>
+                    <option value="food">Food</option>
+                    <option value="activity">Activity</option>
+                    <option value="other">Other</option>
+                  </select>
+                  <input
+                    type="number"
+                    placeholder="৳ Total"
+                    value={item.estimatedTotal}
+                    onChange={(e) =>
+                      updateItem(idx, { estimatedTotal: e.target.value })
+                    }
+                    className="sm:col-span-3 px-3 py-2 rounded-lg border border-stone-200 text-xs bg-white"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => removeItem(idx)}
+                    className="sm:col-span-1 text-stone-400 hover:text-rose-600 flex justify-center"
+                    title="Remove item"
+                  >
+                    <Trash2 size={15} />
+                  </button>
+                </div>
+                {(item.confidence || item.note) && (
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-stone-600 px-1">
+                    <span>
+                      {item.confidence && (
+                        <strong className="uppercase text-[10px] mr-1.5 text-stone-700">
+                          {item.confidence} confidence
+                        </strong>
+                      )}
+                      {item.rangeMin !== undefined && item.rangeMax !== undefined && (
+                        <span className="mr-1.5">
+                          Range ৳{item.rangeMin.toLocaleString()}–৳{item.rangeMax.toLocaleString()} ·
+                        </span>
+                      )}
+                      {item.note}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        updateItem(idx, { flaggedOutdated: !item.flaggedOutdated })
+                      }
+                      className={`inline-flex items-center gap-1 font-semibold ${
+                        item.flaggedOutdated ? "text-amber-700" : "text-stone-500 hover:text-amber-700"
+                      }`}
+                    >
+                      <Flag size={11} />
+                      {item.flaggedOutdated ? "Flagged outdated" : "Flag outdated price"}
+                    </button>
+                  </div>
+                )}
+              </div>
+            ))}
           </div>
 
-          {/* AI-Powered Cost Split Architecture */}
-          <div className="space-y-3 pt-2">
-            <CostSplitCalculator
-              initialDestination={
-                form.destination === "Other"
-                  ? form.customDestination || "Sajek Valley"
-                  : form.destination
-              }
-              initialGroupSize={parseInt(form.maxGroupSize) || 4}
-              onItemsChange={handleCostItemsChange}
-              showPostTripButton={false}
-            />
-          </div>
-
-          {/* Budget & Group Size */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div>
-              <label className="block text-sm font-semibold text-slate-800 mb-1.5">
-                Calculated Budget Per Person (৳ BDT) *
-              </label>
-              <div className="relative">
-                <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-500 font-bold">
-                  ৳
-                </span>
+          {/* Step 3: Deadlines */}
+          <div className="space-y-4 pt-4 border-t border-stone-100">
+            <h2 className="text-sm font-black uppercase tracking-wider text-stone-500">
+              3. Deadlines
+            </h2>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div>
+                <label className="block text-xs font-bold text-stone-700 mb-1">
+                  Join Deadline (optional)
+                </label>
+                <input
+                  type="datetime-local"
+                  value={joinDeadline}
+                  onChange={(e) => setJoinDeadline(e.target.value)}
+                  className="w-full px-4 py-2.5 rounded-xl border border-stone-200 text-sm"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-bold text-stone-700 mb-1">
+                  Payment Ack Window (hours)
+                </label>
                 <input
                   type="number"
-                  required
-                  min="500"
-                  step="100"
-                  value={form.budgetPerPerson}
-                  onChange={(e) =>
-                    setForm({ ...form, budgetPerPerson: e.target.value })
-                  }
-                  className="w-full pl-8 pr-4 py-3 rounded-xl border border-slate-300 text-slate-900 bg-white font-bold text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500"
-                />
-              </div>
-              <p className="text-[11px] text-stone-500 mt-1">
-                Auto-calculated from your itemized expenses above, or fine-tune manually.
-              </p>
-            </div>
-
-            <div>
-              <label className="block text-sm font-semibold text-slate-800 mb-1.5">
-                Max Group Size (Inc. You) *
-              </label>
-              <select
-                value={form.maxGroupSize}
-                onChange={(e) => setForm({ ...form, maxGroupSize: e.target.value })}
-                className="w-full px-4 py-3 rounded-xl border border-slate-300 text-slate-900 bg-white font-semibold text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500"
-              >
-                {[2, 3, 4, 5, 6, 8, 10].map((num) => (
-                  <option key={num} value={num}>
-                    {num} travelers max
-                  </option>
-                ))}
-              </select>
-            </div>
-          </div>
-
-          {/* Pace and Room Sharing */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div>
-              <label className="block text-sm font-semibold text-slate-800 mb-1.5">
-                Trip Pace
-              </label>
-              <select
-                value={form.pace}
-                onChange={(e) => setForm({ ...form, pace: e.target.value })}
-                className="w-full px-4 py-3 rounded-xl border border-slate-300 text-slate-900 bg-white font-medium text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500"
-              >
-                <option value="RELAXED">🧘 Relaxed (Chilling, cafe, scenic)</option>
-                <option value="MODERATE">🚶 Moderate (Balanced sightseeing)</option>
-                <option value="ADVENTUROUS">🏔️ Adventurous (Hiking, early mornings)</option>
-              </select>
-            </div>
-
-            <div>
-              <label className="block text-sm font-semibold text-slate-800 mb-1.5">
-                Room Sharing Preference
-              </label>
-              <select
-                value={form.roomSharing}
-                onChange={(e) => setForm({ ...form, roomSharing: e.target.value })}
-                className="w-full px-4 py-3 rounded-xl border border-slate-300 text-slate-900 bg-white font-medium text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500"
-              >
-                <option value="FLEXIBLE">Flexible (Twin bed or separate)</option>
-                <option value="WILLING">Willing to share twin room (cheapest)</option>
-                <option value="NOT_WILLING">Private room preferred</option>
-              </select>
-            </div>
-          </div>
-
-          {/* Description */}
-          <div>
-            <label className="block text-sm font-semibold text-slate-800 mb-1.5">
-              Trip Details & Companion Preferences
-            </label>
-            <textarea
-              rows={4}
-              placeholder="Tell others what you plan to do, your travel style, food preferences, and what kind of companions you'd love to join..."
-              value={form.description}
-              onChange={(e) => setForm({ ...form, description: e.target.value })}
-              className="w-full px-4 py-3 rounded-xl border border-slate-300 text-slate-900 bg-white placeholder:text-slate-400 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500 font-normal"
-            />
-          </div>
-
-          {/* PRIVATE DETAILS (VISIBLE HIGH-CONTRAST TEXTBOXES) */}
-          <div className="bg-amber-50/50 border-2 border-amber-200/80 rounded-2xl p-5 sm:p-6 space-y-4">
-            <div className="flex items-center gap-2 text-slate-900 font-bold text-sm">
-              <Lock size={18} className="text-amber-600" />
-              <span>Private Logistics (Protected Details)</span>
-            </div>
-            <p className="text-xs text-slate-600 leading-relaxed font-normal">
-              🔒 <span className="font-semibold text-slate-900">Privacy & Safety Guardrail:</span> Anything you write below stays completely hidden on the public board. It will automatically unlock only for travelers whose join requests you explicitly accept.
-            </p>
-
-            <div className="space-y-4 pt-1">
-              <div>
-                <label className="block text-xs font-bold text-slate-800 mb-1.5 flex items-center gap-1.5">
-                  <Building size={14} className="text-emerald-700" />
-                  Hotel / Cottage / Resort Name (Optional)
-                </label>
-                <input
-                  type="text"
-                  placeholder="e.g. Meghalaya Resort (Konglak Para)"
-                  value={form.hotelName}
-                  onChange={(e) =>
-                    setForm({ ...form, hotelName: e.target.value })
-                  }
-                  className="w-full px-4 py-3 rounded-xl border border-slate-300 text-slate-950 bg-white placeholder:text-slate-400 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-emerald-500 shadow-2xs"
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-bold text-slate-800 mb-1.5 flex items-center gap-1.5">
-                  <MapPin size={14} className="text-emerald-700" />
-                  Exact Address / Booking Reference (Optional)
-                </label>
-                <input
-                  type="text"
-                  placeholder="e.g. Ruilui Para, Sajek, Baghaichhari (Room #204)"
-                  value={form.hotelAddress}
-                  onChange={(e) =>
-                    setForm({ ...form, hotelAddress: e.target.value })
-                  }
-                  className="w-full px-4 py-3 rounded-xl border border-slate-300 text-slate-950 bg-white placeholder:text-slate-400 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-emerald-500 shadow-2xs"
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-bold text-slate-800 mb-1.5 flex items-center gap-1.5">
-                  <Navigation size={14} className="text-emerald-700" />
-                  Meeting Point & Departure Time (Optional)
-                </label>
-                <input
-                  type="text"
-                  placeholder="e.g. Sayedabad Counter / Khagrachhari Bus Stand (08:00 AM Friday)"
-                  value={form.meetingPoint}
-                  onChange={(e) =>
-                    setForm({ ...form, meetingPoint: e.target.value })
-                  }
-                  className="w-full px-4 py-3 rounded-xl border border-slate-300 text-slate-950 bg-white placeholder:text-slate-400 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-emerald-500 shadow-2xs"
+                  min="12"
+                  value={ackHours}
+                  onChange={(e) => setAckHours(e.target.value)}
+                  className="w-full px-4 py-2.5 rounded-xl border border-stone-200 text-sm"
                 />
               </div>
             </div>
           </div>
 
-          {/* Submit */}
-          <button
-            type="submit"
-            disabled={loading}
-            className="w-full py-4 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-base transition shadow-md shadow-emerald-600/20 disabled:opacity-50 active:scale-[0.98] cursor-pointer"
-          >
-            {loading ? "Publishing Trip..." : "Publish Trip to Board"}
-          </button>
-        </form>
+          <div className="flex flex-col sm:flex-row gap-3 pt-2">
+            <button
+              type="button"
+              disabled={submitting}
+              onClick={() => handleSubmit(false)}
+              className="flex-1 py-3 rounded-xl border border-stone-300 bg-white hover:bg-stone-50 text-stone-800 font-bold text-sm transition"
+            >
+              Save as Draft
+            </button>
+            <button
+              type="button"
+              disabled={submitting}
+              onClick={() => handleSubmit(true)}
+              className="flex-1 py-3 rounded-xl bg-[#155e39] hover:bg-[#114b2d] text-white font-bold text-sm transition"
+            >
+              {submitting ? "Publishing..." : "Publish Trip"}
+            </button>
+          </div>
+        </div>
       </div>
     </div>
-  );
-}
-
-export default function NewTripPage() {
-  return (
-    <Suspense
-      fallback={
-        <div className="max-w-3xl mx-auto px-4 py-20 text-center space-y-3">
-          <div className="w-8 h-8 border-3 border-emerald-600 border-t-transparent rounded-full animate-spin mx-auto" />
-          <p className="text-slate-500 text-sm">Loading trip planner...</p>
-        </div>
-      }
-    >
-      <NewTripContent />
-    </Suspense>
   );
 }

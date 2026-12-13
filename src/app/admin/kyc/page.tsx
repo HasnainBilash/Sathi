@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { useSession } from "next-auth/react";
 import { useRouter } from "next/navigation";
+import Link from "next/link";
 import { ShieldCheck, Check, X } from "lucide-react";
 
 interface PendingSubmission {
@@ -103,9 +104,23 @@ export default function AdminKycPage() {
               Verify name, selfie liveness match, and document authenticity before approving.
             </p>
           </div>
-          <span className="px-3 py-1 rounded-full bg-amber-100 text-amber-800 text-xs font-bold">
-            {submissions.length} Pending
-          </span>
+          <div className="flex items-center gap-2">
+            <Link
+              href="/admin/disputes"
+              className="px-3 py-1.5 rounded-xl border border-stone-200 bg-white text-xs font-bold text-stone-700 hover:bg-stone-50"
+            >
+              Disputes Queue
+            </Link>
+            <Link
+              href="/admin/reports"
+              className="px-3 py-1.5 rounded-xl border border-stone-200 bg-white text-xs font-bold text-stone-700 hover:bg-stone-50"
+            >
+              Safety Reports
+            </Link>
+            <span className="px-3 py-1 rounded-full bg-amber-100 text-amber-800 text-xs font-bold">
+              {submissions.length} Pending
+            </span>
+          </div>
         </div>
 
         {actionMsg && (
