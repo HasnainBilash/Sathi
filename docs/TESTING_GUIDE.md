@@ -28,8 +28,9 @@ This guide walks through **automated verification** and **end-to-end manual test
 
 | Role / State | Email | Password |
 |---|---|---|
-| Verified Host (`Tanvir Ahmed`) | `tanvir@sathi.travel` | `sathi123` |
-| Verified Traveler (`Nusrat Jahan`) | `nusrat@sathi.travel` | `sathi123` |
+| Verified Host (`Tanvir Ahmed`, `free` tier) | `tanvir@sathi.travel` | `sathi123` |
+| Verified Traveler (`Nusrat Jahan`, `plus` tier) | `nusrat@sathi.travel` | `sathi123` |
+| Verified Traveler (`Farhana Islam`, `free` tier) | `farhana@sathi.travel` | `sathi123` |
 | Unverified Traveler (`Rakib Hasan`) | `rakib@sathi.travel` | `sathi123` |
 | Pending KYC (`Karim Uddin`) | `karim@sathi.travel` | `sathi123` |
 | Admin (`Sathi Admin`) | `admin@sathi.travel` | `admin123` |

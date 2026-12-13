@@ -14,7 +14,7 @@ function hashDoc(type: string, number: string) {
 }
 
 async function main() {
-  console.log("Seeding TripTrust (Sathi) Phase 1 data...");
+  console.log("Seeding TripTrust (Sathi) full demo data...");
 
   // Clean existing tables in dependency order
   await prisma.aiUsageLog.deleteMany();
@@ -36,18 +36,23 @@ async function main() {
 
   const userPassword = await bcrypt.hash("sathi123", 10);
   const adminPassword = await bcrypt.hash("admin123", 10);
+  const now = new Date();
+  const tenDaysAgo = new Date(now.getTime() - 10 * 24 * 60 * 60 * 1000);
+  const twoDaysLater = new Date(now.getTime() + 2 * 24 * 60 * 60 * 1000);
 
+  // ─── Users ─────────────────────────────────────────────────────────
   const tanvir = await prisma.user.create({
     data: {
       fullName: "Tanvir Ahmed",
       email: "tanvir@sathi.travel",
       phone: "+8801711000001",
-      phoneVerifiedAt: new Date(),
+      phoneVerifiedAt: now,
       passwordHash: userPassword,
       role: "user",
       gender: "male",
       kycStatus: "verified",
-      kycVerifiedAt: new Date(),
+      kycVerifiedAt: now,
+      subscriptionTier: "free",
     },
   });
 
@@ -56,12 +61,28 @@ async function main() {
       fullName: "Nusrat Jahan",
       email: "nusrat@sathi.travel",
       phone: "+8801711000002",
-      phoneVerifiedAt: new Date(),
+      phoneVerifiedAt: now,
       passwordHash: userPassword,
       role: "user",
       gender: "female",
       kycStatus: "verified",
-      kycVerifiedAt: new Date(),
+      kycVerifiedAt: now,
+      subscriptionTier: "plus",
+    },
+  });
+
+  const farhana = await prisma.user.create({
+    data: {
+      fullName: "Farhana Islam",
+      email: "farhana@sathi.travel",
+      phone: "+8801711000005",
+      phoneVerifiedAt: now,
+      passwordHash: userPassword,
+      role: "user",
+      gender: "female",
+      kycStatus: "verified",
+      kycVerifiedAt: now,
+      subscriptionTier: "free",
     },
   });
 
@@ -70,11 +91,12 @@ async function main() {
       fullName: "Rakib Hasan",
       email: "rakib@sathi.travel",
       phone: "+8801711000003",
-      phoneVerifiedAt: new Date(),
+      phoneVerifiedAt: now,
       passwordHash: userPassword,
       role: "user",
       gender: "male",
       kycStatus: "unverified",
+      subscriptionTier: "free",
     },
   });
 
@@ -83,11 +105,12 @@ async function main() {
       fullName: "Karim Uddin",
       email: "karim@sathi.travel",
       phone: "+8801711000004",
-      phoneVerifiedAt: new Date(),
+      phoneVerifiedAt: now,
       passwordHash: userPassword,
       role: "user",
       gender: "male",
       kycStatus: "pending",
+      subscriptionTier: "free",
     },
   });
 
@@ -96,28 +119,17 @@ async function main() {
       fullName: "Sathi Admin",
       email: "admin@sathi.travel",
       phone: "+8801711000099",
-      phoneVerifiedAt: new Date(),
+      phoneVerifiedAt: now,
       passwordHash: adminPassword,
       role: "admin",
       gender: "prefer_not_to_say",
       kycStatus: "verified",
-      kycVerifiedAt: new Date(),
+      kycVerifiedAt: now,
+      subscriptionTier: "pro",
     },
   });
 
-  // Reputation records
-  for (const u of [tanvir, nusrat, rakib, karim, admin]) {
-    await prisma.userReputation.create({
-      data: {
-        userId: u.id,
-        tripsCompleted: u.id === tanvir.id ? 4 : u.id === nusrat.id ? 2 : 0,
-        tripsHosted: u.id === tanvir.id ? 3 : u.id === nusrat.id ? 1 : 0,
-        avgRating: u.id === tanvir.id ? 4.85 : u.id === nusrat.id ? 4.9 : 0,
-      },
-    });
-  }
-
-  // Pending KYC submission for Karim so /admin/kyc has an item ready to review
+  // ─── KYC Submission (Pending in /admin/kyc) ────────────────────────
   await prisma.kycSubmission.create({
     data: {
       userId: karim.id,
@@ -130,21 +142,21 @@ async function main() {
     },
   });
 
-  // Sample Trip 1: Sajek Valley (Published)
+  // ─── Trip 1: Sajek Valley (Published + Pending Join Request) ───────
   const sajekTrip = await prisma.trip.create({
     data: {
       hostId: tanvir.id,
       title: "Sajek Valley & Konglak Hill Weekend",
       destination: ["Khagrachari", "Sajek Valley"],
-      startDate: new Date("2026-12-18"),
-      endDate: new Date("2026-12-20"),
+      startDate: new Date("2026-12-22"),
+      endDate: new Date("2026-12-24"),
       maxMembers: 8,
       budgetMin: 5500,
       budgetMax: 7000,
       genderPreference: "mixed",
       status: "published",
-      joinDeadline: new Date("2026-12-15T18:00:00Z"),
-      publishedAt: new Date(),
+      joinDeadline: new Date("2026-12-19T18:00:00Z"),
+      publishedAt: now,
     },
   });
 
@@ -179,47 +191,405 @@ async function main() {
     ],
   });
 
-  // Sample Trip 2: Cox's Bazar Women-Only (Forming)
+  await prisma.joinRequest.create({
+    data: {
+      tripId: sajekTrip.id,
+      userId: farhana.id,
+      introMessage:
+        "Hi Tanvir! I've done Bandarban and Sreemangal before. Easygoing traveler, can split jeep and cottage evenly.",
+      status: "pending",
+    },
+  });
+
+  // ─── Trip 2: Cox's Bazar Women-Only (Forming + Versioning + AddReq) ─
   const coxsTrip = await prisma.trip.create({
     data: {
       hostId: nusrat.id,
       title: "Cox's Bazar & Marine Drive Escape",
       destination: ["Cox's Bazar", "Inani Beach"],
-      startDate: new Date("2026-12-25"),
-      endDate: new Date("2026-12-28"),
+      startDate: new Date("2026-12-28"),
+      endDate: new Date("2026-12-31"),
       maxMembers: 6,
       budgetMin: 7000,
       budgetMax: 9000,
       genderPreference: "women_only",
       status: "forming",
-      joinDeadline: new Date("2026-12-22T18:00:00Z"),
-      publishedAt: new Date(),
+      joinDeadline: new Date("2026-12-25T18:00:00Z"),
+      publishedAt: now,
     },
   });
 
-  await prisma.tripMember.create({
-    data: { tripId: coxsTrip.id, userId: nusrat.id, role: "host" },
+  await prisma.tripMember.createMany({
+    data: [
+      {
+        tripId: coxsTrip.id,
+        userId: nusrat.id,
+        role: "host",
+        joinedAt: new Date("2026-12-01T10:00:00Z"),
+      },
+      {
+        tripId: coxsTrip.id,
+        userId: farhana.id,
+        role: "member",
+        joinedAt: new Date("2026-12-02T10:00:00Z"),
+      },
+    ],
   });
 
-  await prisma.lineItem.create({
+  const busV1 = await prisma.lineItem.create({
     data: {
       tripId: coxsTrip.id,
       title: "AC Bus Tickets (Dhaka ↔ Cox's Bazar)",
+      description: "Initial estimate before holiday surge",
+      category: "transport",
+      dayNumber: 1,
+      estimatedTotal: 12000,
+      version: 1,
+      status: "superseded",
+      createdBy: nusrat.id,
+      approvedBy: nusrat.id,
+    },
+  });
+
+  const busV2 = await prisma.lineItem.create({
+    data: {
+      tripId: coxsTrip.id,
+      title: "AC Bus Tickets (Dhaka ↔ Cox's Bazar)",
+      description: "Updated after checking Green Line sleeper rates",
       category: "transport",
       dayNumber: 1,
       estimatedTotal: 14400,
+      version: 2,
+      supersedesId: busV1.id,
       status: "approved",
       createdBy: nusrat.id,
       approvedBy: nusrat.id,
     },
   });
 
-  console.log("Seed completed:");
-  console.log("  Verified Host:     tanvir@sathi.travel / sathi123");
-  console.log("  Verified Traveler: nusrat@sathi.travel / sathi123");
-  console.log("  Unverified User:   rakib@sathi.travel  / sathi123");
-  console.log("  Pending KYC User:  karim@sathi.travel  / sathi123");
-  console.log("  Admin Reviewer:    admin@sathi.travel  / admin123");
+  await prisma.lineItemParticipation.createMany({
+    data: [
+      { lineItemId: busV2.id, userId: nusrat.id, mode: "share" },
+      { lineItemId: busV2.id, userId: farhana.id, mode: "share" },
+    ],
+  });
+
+  await prisma.lineItemComment.create({
+    data: {
+      lineItemId: busV2.id,
+      userId: farhana.id,
+      body: "Green Line night coach from Arambagh works best for me!",
+    },
+  });
+
+  await prisma.addRequest.create({
+    data: {
+      tripId: coxsTrip.id,
+      requestedBy: farhana.id,
+      payload: {
+        title: "Sunset Parasailing at Himchari",
+        category: "activity",
+        dayNumber: 2,
+        estimatedTotal: 3000,
+        note: "Optional activity — members can vote individual if skipping.",
+      },
+      status: "pending",
+    },
+  });
+
+  // ─── Trip 3: Srimangal (Locked + Full Ledger, Dispute & Settlement) ─
+  const srimangalTrip = await prisma.trip.create({
+    data: {
+      hostId: tanvir.id,
+      title: "Srimangal Tea Gardens & Lawachara",
+      destination: ["Srimangal", "Lawachara Forest"],
+      startDate: new Date("2026-12-16"),
+      endDate: new Date("2026-12-18"),
+      maxMembers: 5,
+      budgetMin: 4500,
+      budgetMax: 6000,
+      genderPreference: "mixed",
+      status: "locked",
+      joinDeadline: new Date("2026-12-12T18:00:00Z"),
+      publishedAt: new Date("2026-12-01T10:00:00Z"),
+      lockedAt: new Date("2026-12-12T19:00:00Z"),
+    },
+  });
+
+  await prisma.tripMember.createMany({
+    data: [
+      {
+        tripId: srimangalTrip.id,
+        userId: tanvir.id,
+        role: "host",
+        joinedAt: new Date("2026-12-01T08:00:00Z"),
+      },
+      {
+        tripId: srimangalTrip.id,
+        userId: nusrat.id,
+        role: "moderator",
+        joinedAt: new Date("2026-12-02T08:00:00Z"),
+      },
+      {
+        tripId: srimangalTrip.id,
+        userId: farhana.id,
+        role: "member",
+        joinedAt: new Date("2026-12-03T08:00:00Z"),
+      },
+    ],
+  });
+
+  const sResort = await prisma.lineItem.create({
+    data: {
+      tripId: srimangalTrip.id,
+      title: "Tea Estate Cottage (2 nights)",
+      category: "accommodation",
+      dayNumber: 1,
+      estimatedTotal: 9000,
+      actualTotal: 9000,
+      status: "locked",
+      createdBy: tanvir.id,
+      approvedBy: tanvir.id,
+    },
+  });
+
+  const sTransport = await prisma.lineItem.create({
+    data: {
+      tripId: srimangalTrip.id,
+      title: "Reserved CNG & Local Jeep",
+      category: "transport",
+      dayNumber: 1,
+      estimatedTotal: 3001,
+      status: "locked",
+      createdBy: tanvir.id,
+      approvedBy: tanvir.id,
+    },
+  });
+
+  const sFood = await prisma.lineItem.create({
+    data: {
+      tripId: srimangalTrip.id,
+      title: "Group Meals & Seven-Layer Tea",
+      category: "food",
+      dayNumber: 2,
+      estimatedTotal: 3500,
+      status: "locked",
+      createdBy: nusrat.id,
+      approvedBy: tanvir.id,
+    },
+  });
+
+  await prisma.lineItemParticipation.createMany({
+    data: [
+      { lineItemId: sResort.id, userId: tanvir.id, mode: "share" },
+      { lineItemId: sResort.id, userId: nusrat.id, mode: "share" },
+      { lineItemId: sResort.id, userId: farhana.id, mode: "share" },
+      { lineItemId: sTransport.id, userId: tanvir.id, mode: "share" },
+      { lineItemId: sTransport.id, userId: nusrat.id, mode: "share" },
+      { lineItemId: sTransport.id, userId: farhana.id, mode: "share" },
+      { lineItemId: sFood.id, userId: tanvir.id, mode: "share" },
+      { lineItemId: sFood.id, userId: nusrat.id, mode: "share" },
+      {
+        lineItemId: sFood.id,
+        userId: farhana.id,
+        mode: "individual",
+        individualBudget: 700,
+      },
+    ],
+  });
+
+  // Notice 1: Acknowledged expense (Nusrat paid ৳9,000 for Resort)
+  const ackNotice = await prisma.paymentNotice.create({
+    data: {
+      tripId: srimangalTrip.id,
+      noticeType: "expense",
+      payerId: nusrat.id,
+      amount: 9000,
+      paidAt: new Date("2026-12-12T12:00:00Z"),
+      evidenceType: "transaction_id",
+      transactionId: "BKA8821931",
+      note: "Paid full cottage advance via bKash Merchant.",
+      status: "acknowledged",
+      deadlineAt: twoDaysLater,
+    },
+  });
+  await prisma.lineItemPayment.create({
+    data: { lineItemId: sResort.id, noticeId: ackNotice.id, allocatedAmount: 9000 },
+  });
+  await prisma.noticeEvent.createMany({
+    data: [
+      { noticeId: ackNotice.id, actorId: nusrat.id, eventType: "created", note: "Uploaded bKash TrxID BKA8821931" },
+      { noticeId: ackNotice.id, actorId: tanvir.id, eventType: "acknowledged" },
+      { noticeId: ackNotice.id, actorId: farhana.id, eventType: "acknowledged" },
+    ],
+  });
+
+  // Notice 2: Pending expense (Farhana paid ৳3,001 for CNG/Jeep)
+  const pendingNotice = await prisma.paymentNotice.create({
+    data: {
+      tripId: srimangalTrip.id,
+      noticeType: "expense",
+      payerId: farhana.id,
+      amount: 3001,
+      paidAt: now,
+      evidenceType: "transaction_id",
+      transactionId: "NGD4410287",
+      note: "Paid driver booking deposit via Nagad.",
+      status: "pending",
+      deadlineAt: twoDaysLater,
+    },
+  });
+  await prisma.lineItemPayment.create({
+    data: { lineItemId: sTransport.id, noticeId: pendingNotice.id, allocatedAmount: 3001 },
+  });
+  await prisma.noticeEvent.createMany({
+    data: [
+      { noticeId: pendingNotice.id, actorId: farhana.id, eventType: "created", note: "Nagad TrxID NGD4410287" },
+      { noticeId: pendingNotice.id, actorId: nusrat.id, eventType: "acknowledged" },
+    ],
+  });
+
+  // Notice 3: Host-involved disputed notice (auto-escalated to /admin/disputes)
+  const escalatedNotice = await prisma.paymentNotice.create({
+    data: {
+      tripId: srimangalTrip.id,
+      noticeType: "expense",
+      payerId: tanvir.id,
+      amount: 3500,
+      paidAt: now,
+      evidenceType: "none",
+      note: "Claimed cash payment for group dinner & snacks.",
+      status: "disputed",
+      deadlineAt: twoDaysLater,
+    },
+  });
+  await prisma.lineItemPayment.create({
+    data: { lineItemId: sFood.id, noticeId: escalatedNotice.id, allocatedAmount: 3500 },
+  });
+  await prisma.noticeEvent.createMany({
+    data: [
+      { noticeId: escalatedNotice.id, actorId: tanvir.id, eventType: "created", note: "Cash paid to restaurant" },
+      {
+        noticeId: escalatedNotice.id,
+        actorId: nusrat.id,
+        eventType: "disputed",
+        note: "Receipt total looked closer to ৳2,800 — please share the paper bill.",
+      },
+      {
+        noticeId: escalatedNotice.id,
+        actorId: null,
+        eventType: "dispute_escalated",
+        note: "Escalated to admin review (host involved in dispute)",
+      },
+    ],
+  });
+
+  // ─── Trip 4: Bandarban (Completed + Revealed Ratings + Audit View) ─
+  const bandarbanTrip = await prisma.trip.create({
+    data: {
+      hostId: tanvir.id,
+      title: "Bandarban Nilgiri & Boga Lake",
+      destination: ["Bandarban", "Ruma", "Boga Lake"],
+      startDate: new Date("2026-11-28"),
+      endDate: new Date("2026-12-01"),
+      maxMembers: 6,
+      budgetMin: 6000,
+      budgetMax: 8000,
+      genderPreference: "mixed",
+      status: "completed",
+      joinDeadline: new Date("2026-11-24T18:00:00Z"),
+      publishedAt: new Date("2026-11-15T10:00:00Z"),
+      lockedAt: new Date("2026-11-25T10:00:00Z"),
+      completedAt: tenDaysAgo,
+    },
+  });
+
+  await prisma.tripMember.createMany({
+    data: [
+      { tripId: bandarbanTrip.id, userId: tanvir.id, role: "host" },
+      { tripId: bandarbanTrip.id, userId: nusrat.id, role: "member" },
+      { tripId: bandarbanTrip.id, userId: farhana.id, role: "member" },
+    ],
+  });
+
+  await prisma.tripRating.createMany({
+    data: [
+      { tripId: bandarbanTrip.id, raterId: tanvir.id, rateeId: nusrat.id, reliability: 5, communication: 5, punctuality: 5, overall: 5, note: "Always on time and super organized with receipts!" },
+      { tripId: bandarbanTrip.id, raterId: tanvir.id, rateeId: farhana.id, reliability: 5, communication: 4, punctuality: 5, overall: 5, note: "Great energy throughout the trek." },
+      { tripId: bandarbanTrip.id, raterId: nusrat.id, rateeId: tanvir.id, reliability: 5, communication: 5, punctuality: 4, overall: 5, note: "Handled guides and logistics calmly." },
+      { tripId: bandarbanTrip.id, raterId: nusrat.id, rateeId: farhana.id, reliability: 5, communication: 5, punctuality: 5, overall: 5, note: "Would happily travel again!" },
+      { tripId: bandarbanTrip.id, raterId: farhana.id, rateeId: tanvir.id, reliability: 4, communication: 5, punctuality: 5, overall: 5, note: "Clear itinerary and transparent budgeting." },
+      { tripId: bandarbanTrip.id, raterId: farhana.id, rateeId: nusrat.id, reliability: 5, communication: 5, punctuality: 5, overall: 5, note: "Best co-traveler for keeping expenses logged." },
+    ],
+  });
+
+  // One unresolved_recorded notice on Tanvir for the Audit View demo
+  const unresolvedNotice = await prisma.paymentNotice.create({
+    data: {
+      tripId: bandarbanTrip.id,
+      noticeType: "expense",
+      payerId: tanvir.id,
+      amount: 1200,
+      paidAt: tenDaysAgo,
+      evidenceType: "none",
+      note: "Local guide tip (no receipt attached).",
+      status: "unresolved_recorded",
+      deadlineAt: new Date(now.getTime() - 5 * 24 * 60 * 60 * 1000),
+    },
+  });
+  await prisma.noticeEvent.createMany({
+    data: [
+      { noticeId: unresolvedNotice.id, actorId: tanvir.id, eventType: "created", note: "Cash paid to trail guide" },
+      {
+        noticeId: unresolvedNotice.id,
+        actorId: null,
+        eventType: "auto_expired",
+        note: "Deadline passed with 0/2 acknowledgments (below 2/3 quorum).",
+      },
+    ],
+  });
+
+  // ─── Reputation Records ────────────────────────────────────────────
+  await prisma.userReputation.createMany({
+    data: [
+      { userId: tanvir.id, tripsCompleted: 5, tripsHosted: 4, avgRating: 4.9, disputesLostAsPayer: 0, disputesLostAsDisputer: 0 },
+      { userId: nusrat.id, tripsCompleted: 3, tripsHosted: 1, avgRating: 5.0, disputesLostAsPayer: 0, disputesLostAsDisputer: 0 },
+      { userId: farhana.id, tripsCompleted: 2, tripsHosted: 0, avgRating: 5.0, disputesLostAsPayer: 0, disputesLostAsDisputer: 0 },
+      { userId: rakib.id, tripsCompleted: 0, tripsHosted: 0, avgRating: 0 },
+      { userId: karim.id, tripsCompleted: 0, tripsHosted: 0, avgRating: 0 },
+      { userId: admin.id, tripsCompleted: 0, tripsHosted: 0, avgRating: 0 },
+    ],
+  });
+
+  // ─── Safety Reports (for /admin/reports) ───────────────────────────
+  await prisma.report.createMany({
+    data: [
+      {
+        reporterId: nusrat.id,
+        targetType: "payment_notice",
+        targetId: escalatedNotice.id,
+        reason: "Dinner bill amount looks higher than the quoted group menu price; needs receipt verification.",
+        status: "pending",
+      },
+      {
+        reporterId: farhana.id,
+        targetType: "trip",
+        targetId: sajekTrip.id,
+        reason: "Sample closed report: double-checking jeep capacity limit before departure.",
+        status: "reviewed",
+        reviewedBy: admin.id,
+        reviewedAt: now,
+      },
+    ],
+  });
+
+  console.log("Demo seed completed! Accounts:");
+  console.log("  Verified Host:     tanvir@sathi.travel  / sathi123  (free tier)");
+  console.log("  Verified Traveler: nusrat@sathi.travel  / sathi123  (plus tier)");
+  console.log("  Verified Traveler: farhana@sathi.travel / sathi123  (free tier)");
+  console.log("  Unverified User:   rakib@sathi.travel   / sathi123  (browse-only demo)");
+  console.log("  Pending KYC User:  karim@sathi.travel   / sathi123  (in /admin/kyc)");
+  console.log("  Admin Reviewer:    admin@sathi.travel   / admin123  (KYC, Disputes & Reports)");
 }
 
 main()
