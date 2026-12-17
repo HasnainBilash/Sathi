@@ -1,6 +1,6 @@
 # Design Brief Document — TripTrust (Sathi)
 
-> **Last Updated:** 2026-12-06
+> **Last Updated:** 2026-12-17
 
 ---
 
@@ -53,3 +53,32 @@ No charts, graphs, or trendlines. Render a clean 2-column stat card + 1 sentence
      3. *Ledger & Settlement* (Create Payment Notice, Pending Ack/Dispute cards with 48h countdown, Settlement instructions).
 3. **Profile & Reputation (`/profile` & `/users/[id]`):** Multi-signal grid (Verified badge, Avg Rating, Trips Completed, Trips Hosted, Disputes Lost, Audit View for unresolved records).
 4. **Admin Console (`/admin`):** Tabbed queue for KYC Review (side-by-side ID + selfie), Escalated Disputes (full `notice_events` timeline), and Safety Reports.
+
+---
+
+## 6. Visual Refresh (2026-12-17, Dribbble-informed)
+
+The 2026-12-17 pass moves the product from a generic stone/emerald admin look to a calmer, editorial travel brand. Reference patterns came from Dribbble travel-booking concepts: soft rounded cards, glass-like navigation, generous whitespace, a serif display headline over a clean grotesque UI, and a calm earthy palette with one confident accent. No assets or layouts were copied.
+
+### 6.1 Design Tokens
+- **Canvas:** warm cream `#f6f3ec`; cards `#fffdf8` at 90% opacity with a 1px `#14201a` / 10% border.
+- **Ink:** `#14201a` for headings/body; `#4d5a50` for secondary copy.
+- **Brand:** moss `#1d4b35`, deep moss `#0d2419`, lime `#d8f3a1`, sand `#e9ddc6`, sea `#1f6f7d`, clay `#c86a4a`.
+- **Tailwind overrides:** `stone` and `emerald` (and `teal`) are re-pointed to warm neutrals and moss/sea tones so every existing screen inherits the new system without a page-by-page rewrite.
+- **Type:** `Geist` for UI/data; `Instrument Serif` for `h1`/display moments. Desktop `h1` is 48–52px with a 1.02–1.08 line height; eyebrows are 10px bold, 0.16–0.18em tracking; labels are 11px.
+- **Shape/rhythm:** 24–32px card radii, 16–24px control radii, 24–48px section gaps, 1px hairline borders, and soft layered shadows (`0_24px_70px_-45px_rgba(12,24,18,0.45)`). Sticky nav/footer use glass/backdrop blur.
+
+### 6.2 Components & Pages
+- **Logo/favicon:** gradient moss badge with a bold cream `S`, saffron sun, and a lime horizon rule; wordmark `সাথী Sathi` with the tagline “Group travel, settled.” Favicon uses the same mark at 64×64.
+- **Navbar:** 72px glass bar, real destination search, active-link pill, Post a trip CTA, KYC/status pill, avatar menu, and a mobile drawer with the same actions.
+- **Footer:** deep-moss panel with a light logo, two-column links, trip/account CTAs, and a compliance line.
+- **Discovery (`/trips`):** dark editorial hero with four trust stat tiles, image-led trip cards (status/group pills, host avatar, per-person price, spots left), loading/empty/error states, and working destination/group/rating/budget/date filters.
+- **Post a trip (`/trips/new`):** three-step wizard (Basics → Plan & costs → Review) with a sticky live-budget card. Add/remove line items, category/day/price/confidence/range/flag controls, AI draft generation with credit meter, autosave to `localStorage` and restore, clamped day numbers, validation, and explicit Save draft vs Publish actions.
+- **Trip detail (`/trips/[id]`):** clears stale error state when a refetch succeeds so a transient 404 cannot leave a permanent “Trip not found” screen. Draft trips remain host-only.
+- **Workspaces:** `/my-trips` and `/profile` keep their functional content and inherit the new palette/type.
+
+### 6.3 Guardrails
+- Never present an estimate as a final charge; label live sums as estimates.
+- Keep all financial math server-authoritative; the planner’s live total is a preview only.
+- Preserve the browse-only gate for unverified users and the host-only draft visibility rule.
+- Images need meaningful `alt` text; prefer lazy loading below the fold.

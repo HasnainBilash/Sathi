@@ -66,6 +66,7 @@ In Bangladesh, group travelers rely on Facebook groups for trip discovery, which
 ### 4.3 Trip Posting & AI Planning
 - **FR-3.1:** 3-step host flow: (1) Basic Info → `DRAFT`, (2) Optional AI Itinerary & Cost Generator, (3) Review deadlines & Publish.
 - **FR-3.2:** AI access is **host-only**, produces editable drafts with confidence indicators (e.g., "estimated range"), supports outdated-price flagging, and enforces monthly per-tier credit caps (`ai_usage_logs`).
+- **FR-3.3:** The posting flow is a dynamic 3-step wizard with a live per-person preview, add/remove line items, date/day clamping, validation, localStorage autosave/restore, and explicit Save draft vs Publish actions. The live total is an estimate; the server remains authoritative for the saved ledger.
 
 ### 4.4 Joining & Collaborative Planning
 - **FR-4.1:** Verified users submit join requests with an optional intro message. Hosts see the requester's verified badge, trip history, ratings, and dispute history before accepting/rejecting.

@@ -1,7 +1,7 @@
 # Technical Requirements Document (TRD) — TripTrust (Sathi)
 
 > **Status:** Implemented (Phases 1–6 Complete)  
-> **Last Updated:** 2026-12-13  
+> **Last Updated:** 2026-12-17
 > **Base Repository:** `/home/hasnainbilash/Documents/Sathi`
 
 ---
@@ -54,6 +54,12 @@ Every API route and Server Action must enforce three layers:
   - `computeMinimumSettlements(nets)` → greedy creditor/debtor matching returning `{ fromUserId, toUserId, amount }[]`.
 
 ---
+
+### 3.4 Planner Client State & Feed Caching
+- `/trips/new` keeps draft state in React and autosaves a JSON blob to `localStorage` (`sathi:trip-draft:v1`) after a 700ms debounce. The draft is read through a lazy `useState` initializer on the client, so restoration happens before first paint and no restore effect fires after mount.
+- Day numbers are derived-clamped to the selected date range (`itemsWithClampedDays`); the source state is not rewritten in an effect. Submit and AI generation use the clamped view.
+- `/api/trips` keeps a 15-second in-process feed cache on `globalThis` (survives dev module reloads), keyed by auth visibility and all filter values. It returns `Cache-Control: public, s-maxage=15, stale-while-revalidate=30`. Cold managed-DB latency remains a first-request cost; repeat warm requests are served from cache.
+- `/api/trips/[id]` uses cache-busted `fetch` calls (`cache: "no-store"`). On mount/route change the effect sets `loading = true` and clears the error, renders the skeleton until the response resolves, and only shows “Trip not found” after a failed request. This prevents a transient 404 or cold-DB latency from flashing a not-found screen.
 
 ## 4. Scheduled Jobs (Background Workers)
 

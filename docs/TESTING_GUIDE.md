@@ -198,3 +198,27 @@ curl -s -o /dev/null -w "POST /api/cron/daily-maintenance (no secret) -> %{http_
 ```
 
 Expected: `200` for `GET /api/trips`, and `401` for all other lines.
+
+---
+
+## 6. Planner, Design & Performance Pass (2026-12-17)
+
+### Automated Gate
+- `npx tsc --noEmit` — 0 errors.
+- `npm test` — 6/6 files, 23/23 tests passing.
+- `npm run lint` — 0 errors (three existing `<img>` warnings; these are acceptable for remote Unsplash/avatar imagery).
+- `npm run build` — production build succeeds: 27/27 static pages plus all dynamic API routes.
+- `/api/trips` feed cache: first cold request may take several seconds on the managed PostgreSQL; a repeat request within 15s should return from the in-process cache in milliseconds. Record the cold-start cost separately from the regression result.
+
+### Manual Planner Pass
+1. Sign in as a verified host (e.g., `sadia@sathi.travel` / `sathi123`) and open `/trips/new`.
+2. Fill a title, comma-separated destinations, start/end dates, max travellers, and the default `Group Transport` item. Confirm the sticky live budget and the mobile bottom-bar estimate update as you edit.
+3. Add a second item, change its category/day/price, and confirm the plan estimate, per-person amount, and item count update live.
+4. Open **Review**, confirm the line-item list and publish summary match the live budget, then **Save as draft**. Confirm the trip appears under `/my-trips` as a draft and the host-only trip page shows `DRAFT` plus **Publish Trip**.
+5. Reload `/trips/new` and confirm the autosaved draft restores before first paint (title, dates, items, and AI summary if present). Use **Start fresh** to clear it.
+6. Add an item with a day beyond the selected date range (or seed a draft with a high day number) and confirm it clamps to the trip length in the live card and review; confirm the submitted item uses the clamped day.
+7. Clear the title and click **Continue**; confirm the inline validation message and that the flow stays on Basics. Restore the title and continue.
+8. Publish a test trip, confirm it appears on `/trips`, open it, and verify the trip page renders the title, host, status, dates, line items, and host controls. Delete the test trip afterwards.
+9. On a valid trip page, let the first API request run slowly (cold DB/network throttling) and confirm the skeleton stays visible with no “Trip not found”; after it resolves, confirm the title, host, dates, line items, and totals. A genuinely missing UUID should show “Trip not found” only after the failed request resolves.
+10. Check `/trips` destination search (e.g., `Sajek` → 1 result), a group filter, and **Clear filters** → 3 results. Confirm cards include imagery, status/group pills, host avatar, per-person price, and spots left.
+11. Sign in as an unverified user and confirm `/trips` shows the preview banner and `/trips/new` blocks with the KYC gate.

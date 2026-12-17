@@ -133,6 +133,11 @@
 - Fix the cost engine double-counting individual budgets; add regression tests.
 - Add total share / total paid / outstanding summary to the ledger; clarify that only acknowledged/resolved expenses count.
 - Enrich the idempotent seed with 8 accounts and 6 trips across all statuses, plus women-only, pending requests, versioning, add-ons, disputes, ratings, and a zero-sum completed trip.
+- Redesign the global shell with the warm cream/moss/lime system, Instrument Serif + Geist type, new logo/favicon, glass navbar/footer, and dark footer.
+- Rebuild `/trips` as an image-led discovery board with a dark hero and working filters.
+- Replace the simple posting form with a 3-step dynamic planner: live budget, add/remove items, AI drafts, autosave/restore, clamped days, validation, and draft/publish actions.
+- Clear stale trip-detail errors on successful refetch; fix the Next 16 route-id/loading edge cases.
+- Add a 15-second `/api/trips` feed cache keyed by auth visibility/filters, with `Cache-Control` headers.
 - Fix trip-detail refresh after accept/reject/actions with cache-busted requests; make login demo accounts switch sessions cleanly.
 - Update all docs to match implemented behavior and add `docs/DEMO_ACCOUNTS.md`.
 
@@ -141,3 +146,5 @@
 2. `npm test` — 6/6 files, 23/23 tests passing.
 3. `npm run build` — production build succeeds.
 4. Browser pass: accept Farhana on Sajek (published → forming, 2/8, pending list clears); accept Sadia on Saint Martin (women-only, 2/6); open Kuakata ledger (total share = paid = ৳8,100, Balanced, two transfers); open Srimangal ledger (15,501 share, 9,000 paid, 6,501 outstanding, escalated dispute); admin `/admin/kyc`, `/admin/disputes`, `/admin/reports`; switch demo accounts without manual sign-out.
+5. Planner/design pass: build a trip in `/trips/new`, verify the live estimate changes with item edits, restore a saved draft after reload, clamp an over-range day to the trip length, validate a missing title, publish a trip, and confirm the trip page renders. Reopen `/trips/[id]` while the API is slow (or cold) and confirm the skeleton stays visible with no “Trip not found”; a genuine missing UUID should show not-found only after the failed request resolves.
+6. Performance: warm `/api/trips` repeat requests should return from the 15s feed cache in milliseconds; document the cold-DB first-request cost separately rather than calling it a regression.
