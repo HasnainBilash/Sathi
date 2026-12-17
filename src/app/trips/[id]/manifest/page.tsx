@@ -41,12 +41,12 @@ export default function TripManifestPage() {
 
   if (error) {
     return (
-      <div className="min-h-[70vh] flex items-center justify-center bg-[#fafaf9] px-4">
+      <div className="min-h-[70vh] flex items-center justify-center bg-transparent px-4">
         <div className="bg-white rounded-3xl border border-stone-200 p-8 text-center max-w-md">
           <p className="text-sm font-semibold text-rose-700">{error}</p>
           <Link
             href={`/trips/${tripId}`}
-            className="inline-block mt-4 text-xs font-bold text-[#155e39] underline"
+            className="inline-block mt-4 text-xs font-bold text-[#1d4f86] underline"
           >
             ← Back to Trip
           </Link>
@@ -57,7 +57,7 @@ export default function TripManifestPage() {
 
   if (!manifest) {
     return (
-      <div className="min-h-[70vh] flex items-center justify-center bg-[#fafaf9]">
+      <div className="min-h-[70vh] flex items-center justify-center bg-transparent">
         <p className="text-sm text-stone-500">Loading trip manifest...</p>
       </div>
     );
@@ -68,11 +68,11 @@ export default function TripManifestPage() {
     : String(manifest.destination);
 
   return (
-    <div className="min-h-[85vh] bg-[#fafaf9] py-10 px-4">
+    <div className="min-h-[85vh] bg-transparent py-10 px-4">
       <div className="max-w-2xl mx-auto bg-white rounded-3xl border border-stone-200 p-6 sm:p-8 shadow-sm">
         <div className="flex items-center justify-between border-b border-stone-100 pb-4 mb-5">
           <div>
-            <p className="text-xs font-bold uppercase tracking-wider text-[#155e39] flex items-center gap-1.5">
+            <p className="text-xs font-bold uppercase tracking-wider text-[#1d4f86] flex items-center gap-1.5">
               <FileText size={14} /> Official Trip Manifest
             </p>
             <h1 className="text-2xl font-black text-stone-900 mt-1">{manifest.title}</h1>
@@ -123,7 +123,7 @@ export default function TripManifestPage() {
         <div className="mt-6 pt-4 border-t border-stone-100 flex justify-between items-center">
           <Link
             href={`/trips/${manifest.tripId}`}
-            className="text-xs font-bold text-[#155e39] hover:underline"
+            className="text-xs font-bold text-[#1d4f86] hover:underline"
           >
             ← Back to Trip Workspace
           </Link>

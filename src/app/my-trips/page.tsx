@@ -1,6 +1,6 @@
 "use client";
 
-import { Suspense, useEffect, useState, type ReactNode } from "react";
+import { Suspense, useCallback, useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useSession } from "next-auth/react";
@@ -91,6 +91,50 @@ function MyTripsContent() {
   });
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [cancellingId, setCancellingId] = useState<string | null>(null);
+
+  const loadTrips = useCallback(
+    (opts?: { fresh?: boolean; signal?: AbortSignal }) => {
+      const fresh = opts?.fresh ?? false;
+      const signal = opts?.signal;
+      let lastError = "";
+
+      const attempt = (attemptNumber: number): Promise<void> =>
+        fetch(`/api/my-trips${fresh ? "?fresh=1" : ""}`, { signal })
+          .then((res) => {
+            if (!res.ok) {
+              throw new Error(
+                "Couldn't load your trips. Check your connection and try again."
+              );
+            }
+            return res.json();
+          })
+          .then((resData) => {
+            setData({
+              hostedTrips: resData.hostedTrips ?? [],
+              joinedTrips: resData.joinedTrips ?? [],
+              sentRequests: resData.sentRequests ?? [],
+            });
+            setError("");
+            setLoading(false);
+          })
+          .catch((err) => {
+            if (signal?.aborted) return;
+            lastError =
+              err instanceof Error ? err.message : "Something went wrong";
+            if (attemptNumber < 1) {
+              return new Promise<void>((resolve) =>
+                setTimeout(() => resolve(attempt(attemptNumber + 1)), 600)
+              );
+            }
+            setError(lastError);
+            setLoading(false);
+          });
+
+      return attempt(0);
+    },
+    []
+  );
 
   useEffect(() => {
     if (status === "unauthenticated") {
@@ -99,32 +143,30 @@ function MyTripsContent() {
     }
     if (status !== "authenticated") return;
 
-    let cancelled = false;
-    fetch("/api/my-trips")
-      .then((res) => {
-        if (!res.ok) throw new Error("Unable to load your trips");
-        return res.json();
-      })
-      .then((resData) => {
-        if (cancelled) return;
-        setData({
-          hostedTrips: resData.hostedTrips ?? [],
-          joinedTrips: resData.joinedTrips ?? [],
-          sentRequests: resData.sentRequests ?? [],
-        });
-        setError("");
-      })
-      .catch((err) => {
-        if (!cancelled) setError(err.message || "Something went wrong");
-      })
-      .finally(() => {
-        if (!cancelled) setLoading(false);
-      });
+    const controller = new AbortController();
+    void loadTrips({ signal: controller.signal });
+    return () => controller.abort();
+  }, [status, router, loadTrips]);
 
-    return () => {
-      cancelled = true;
-    };
-  }, [status, router]);
+  const handleCancelRequest = async (reqId: string, tripId: string) => {
+    setCancellingId(reqId);
+    setError("");
+    try {
+      const res = await fetch(
+        `/api/trips/${tripId}/join-requests/${reqId}`,
+        { method: "DELETE" }
+      );
+      if (!res.ok) {
+        const data = await res.json().catch(() => null);
+        throw new Error(data?.error || "Could not cancel request");
+      }
+      await loadTrips({ fresh: true });
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not cancel request");
+    } finally {
+      setCancellingId(null);
+    }
+  };
 
   if (loading || status === "loading") {
     return (
@@ -163,7 +205,7 @@ function MyTripsContent() {
         </div>
         <Link
           href="/trips/new"
-          className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-sm font-bold transition shadow-sm"
+          className="btn-shine inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-[#2b6f9e] hover:bg-[#1f5880] text-white text-sm font-bold transition shadow-sm"
         >
           <PlusCircle size={16} />
           Post a new trip
@@ -178,7 +220,11 @@ function MyTripsContent() {
           </span>
           <button
             type="button"
-            onClick={() => window.location.reload()}
+            onClick={() => {
+              setLoading(true);
+              setError("");
+              void loadTrips({ fresh: true });
+            }}
             className="px-3 py-1.5 rounded-lg bg-rose-700 text-white text-xs font-bold"
           >
             Retry
@@ -250,7 +296,7 @@ function MyTripsContent() {
               return (
                 <div
                   key={trip.id}
-                  className="group rounded-3xl border border-stone-200 bg-white p-5 sm:p-6 shadow-xs transition hover:border-stone-300"
+                  className="tilt-card card-paper group rounded-3xl border border-stone-200 bg-white p-5 sm:p-6 shadow-xs"
                 >
                   <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
                     <div className="min-w-0 space-y-2">
@@ -349,7 +395,7 @@ function MyTripsContent() {
             data.joinedTrips.map((trip) => (
               <div
                 key={trip.id}
-                className="rounded-3xl border border-stone-200 bg-white p-5 sm:p-6 shadow-xs transition hover:border-stone-300"
+                className="tilt-card card-paper rounded-3xl border border-stone-200 bg-white p-5 sm:p-6 shadow-xs"
               >
                 <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
                   <div className="min-w-0 space-y-2">
@@ -424,7 +470,7 @@ function MyTripsContent() {
             data.sentRequests.map((req) => (
               <div
                 key={req.id}
-                className="rounded-3xl border border-stone-200 bg-white p-5 sm:p-6 shadow-xs"
+                className="tilt-card card-paper rounded-3xl border border-stone-200 bg-white p-5 sm:p-6 shadow-xs"
               >
                 <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
                   <div className="min-w-0 space-y-2">
@@ -449,15 +495,28 @@ function MyTripsContent() {
                       <span className="flex items-center gap-1">Host: {req.trip.hostName}</span>
                     </div>
                   </div>
-                  {req.status === "PENDING" && (
-                    <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-amber-700">
-                      <span className="relative flex h-2 w-2">
-                        <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-amber-400 opacity-75" />
-                        <span className="relative inline-flex h-2 w-2 rounded-full bg-amber-500" />
+                  <div className="flex shrink-0 flex-col items-start gap-2 sm:items-end">
+                    {req.status === "PENDING" && (
+                      <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-amber-700">
+                        <span className="relative flex h-2 w-2">
+                          <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-amber-400 opacity-75" />
+                          <span className="relative inline-flex h-2 w-2 rounded-full bg-amber-500" />
+                        </span>
+                        Waiting for host
                       </span>
-                      Waiting for host
-                    </span>
-                  )}
+                    )}
+                    {req.status === "PENDING" && (
+                      <button
+                        type="button"
+                        onClick={() => void handleCancelRequest(req.id, req.trip.id)}
+                        disabled={cancellingId === req.id}
+                        className="inline-flex items-center gap-1.5 rounded-lg border border-stone-200 bg-white px-3 py-1.5 text-[11px] font-bold text-stone-700 transition hover:border-rose-200 hover:bg-rose-50 hover:text-rose-800 disabled:opacity-50"
+                      >
+                        <XCircle size={13} />
+                        {cancellingId === req.id ? "Cancelling..." : "Cancel request"}
+                      </button>
+                    )}
+                  </div>
                 </div>
                 {req.message && (
                   <p className="mt-3 rounded-xl border border-stone-100 bg-stone-50 px-4 py-3 text-xs italic text-stone-600">

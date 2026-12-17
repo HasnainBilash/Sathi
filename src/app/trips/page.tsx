@@ -153,7 +153,7 @@ export default function TripsDiscoveryPage() {
       : "Verify to post";
 
   return (
-    <div className="min-h-[85vh] bg-[#fafaf9] py-8 sm:py-12 px-4 sm:px-6">
+    <div className="min-h-[85vh] bg-transparent py-8 sm:py-12 px-4 sm:px-6">
       <div className="max-w-6xl mx-auto space-y-6">
         {!isVerified && (
           <div className="rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
@@ -173,9 +173,9 @@ export default function TripsDiscoveryPage() {
           </div>
         )}
 
-        <section className="relative overflow-hidden rounded-[32px] bg-[#14201a] px-5 py-8 text-white sm:px-10 sm:py-12">
-          <div className="absolute -right-20 -top-24 h-72 w-72 rounded-full bg-[#d8f3a1]/20 blur-3xl" />
-          <div className="absolute -bottom-28 left-1/3 h-64 w-64 rounded-full bg-[#1f6f7d]/30 blur-3xl" />
+        <section className="relative overflow-hidden rounded-[32px] bg-[#101820] px-5 py-8 text-white sm:px-10 sm:py-12">
+          <div className="absolute -right-20 -top-24 h-72 w-72 rounded-full bg-[#cfe0ea]/20 blur-3xl float-orb" />
+          <div className="absolute -bottom-28 left-1/3 h-64 w-64 rounded-full bg-[#2f7f9f]/30 blur-3xl float-orb-alt" />
           <div className="relative grid gap-8 lg:grid-cols-[1.2fr_0.8fr] lg:items-center">
             <div>
               <div className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/10 px-3 py-1 text-[10px] font-bold uppercase tracking-[0.16em] text-white/80">
@@ -192,7 +192,7 @@ export default function TripsDiscoveryPage() {
               <div className="mt-5 flex flex-wrap gap-2">
                 <Link
                   href={ctaHref}
-                  className="inline-flex items-center justify-center gap-2 rounded-full bg-[#d8f3a1] px-5 py-2.5 text-xs font-black text-[#0d2419] transition hover:bg-[#c8e88f]"
+                  className="btn-shine inline-flex items-center justify-center gap-2 rounded-full bg-[#cfe0ea] px-5 py-2.5 text-xs font-black text-[#173d68] transition hover:bg-[#b9d9e8]"
                 >
                   {ctaLabel}
                   <ArrowRight size={14} />
@@ -213,7 +213,7 @@ export default function TripsDiscoveryPage() {
                 { value: "Host-approved", label: "Joins before the roster locks" },
                 { value: "Clear math", label: "Odd Takas are shown" },
               ].map((stat) => (
-                <div key={stat.label} className="rounded-2xl border border-white/10 bg-white/5 p-3">
+                <div key={stat.label} className="tilt-card rounded-2xl border border-white/10 bg-white/5 p-3">
                   <p className="text-sm font-black text-white">{stat.value}</p>
                   <p className="mt-0.5 text-[10px] leading-relaxed text-white/50">
                     {stat.label}
@@ -227,7 +227,7 @@ export default function TripsDiscoveryPage() {
         {/* Filters */}
         <form
           onSubmit={(e) => e.preventDefault()}
-          className="rounded-[24px] border border-[#14201a]/10 bg-white/95 p-4 shadow-[0_18px_50px_-35px_rgba(12,24,18,0.45)] backdrop-blur"
+          className="card-paper rounded-[24px] border border-[#101820]/10 bg-white/95 p-4 shadow-[0_18px_50px_-35px_rgba(12,24,18,0.45)] backdrop-blur"
         >
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
             <label className="block lg:col-span-2">
@@ -387,7 +387,7 @@ export default function TripsDiscoveryPage() {
               {trips.map((trip) => {
                 const rating = trip.host.avgRating;
                 return (
-                  <article key={trip.id} className="group flex flex-col overflow-hidden rounded-[24px] border border-[#14201a]/10 bg-white shadow-[0_18px_50px_-35px_rgba(12,24,18,0.45)] transition hover:-translate-y-0.5 hover:border-[#14201a]/20 hover:shadow-[0_28px_70px_-35px_rgba(12,24,18,0.5)]">
+                  <article key={trip.id} className="tilt-card card-paper group flex flex-col overflow-hidden rounded-[24px] border border-[#101820]/10 bg-white shadow-[0_18px_50px_-35px_rgba(12,24,18,0.45)]">
                     <div className="relative h-36 overflow-hidden sm:h-40">
                       <img
                         src={tripImage(trip)}
@@ -416,7 +416,7 @@ export default function TripsDiscoveryPage() {
                           {trip.host.kycStatus === "verified" && (
                             <BadgeCheck
                               size={17}
-                              className="mt-0.5 shrink-0 text-[#d8f3a1]"
+                              className="mt-0.5 shrink-0 text-[#cfe0ea]"
                               aria-label="Identity document reviewed"
                             />
                           )}
@@ -485,9 +485,15 @@ export default function TripsDiscoveryPage() {
 
                       <Link
                         href={`/trips/${trip.id}`}
+                        onMouseEnter={() => {
+                          void fetch(`/api/trips/${trip.id}`).catch(() => {});
+                        }}
+                        onFocus={() => {
+                          void fetch(`/api/trips/${trip.id}`).catch(() => {});
+                        }}
                         className={`mt-3 flex w-full items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-xs font-bold transition ${
                           isVerified
-                            ? "bg-[#14201a] text-white hover:bg-[#24382c]"
+                            ? "bg-[#101820] text-white hover:bg-[#1f2937]"
                             : "bg-stone-100 text-stone-700 hover:bg-stone-200"
                         }`}
                       >

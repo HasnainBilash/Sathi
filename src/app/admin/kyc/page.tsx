@@ -86,19 +86,19 @@ export default function AdminKycPage() {
 
   if (status === "loading" || loading) {
     return (
-      <div className="min-h-[70vh] flex items-center justify-center bg-[#fafaf9]">
+      <div className="min-h-[70vh] flex items-center justify-center bg-transparent">
         <p className="text-sm text-stone-500">Loading admin KYC queue...</p>
       </div>
     );
   }
 
   return (
-    <div className="min-h-[85vh] bg-[#fafaf9] py-10 px-4">
+    <div className="min-h-[85vh] bg-transparent py-10 px-4">
       <div className="max-w-4xl mx-auto">
         <div className="flex items-center justify-between mb-6">
           <div>
             <h1 className="text-2xl font-black text-stone-900 flex items-center gap-2">
-              <ShieldCheck className="text-[#155e39]" /> Admin KYC Review Queue
+              <ShieldCheck className="text-[#1d4f86]" /> Admin KYC Review Queue
             </h1>
             <p className="text-sm text-stone-600 mt-1">
               Verify name, selfie liveness match, and document authenticity before approving.
@@ -207,7 +207,7 @@ export default function AdminKycPage() {
                   </button>
                   <button
                     onClick={() => handleReview(sub.id, "approved")}
-                    className="inline-flex items-center justify-center gap-1.5 px-5 py-2 rounded-xl bg-[#155e39] hover:bg-[#114b2d] text-white text-sm font-bold transition"
+                    className="btn-shine inline-flex items-center justify-center gap-1.5 px-5 py-2 rounded-xl bg-[#1d4f86] hover:bg-[#173d68] text-white text-sm font-bold transition"
                   >
                     <Check size={16} /> Approve
                   </button>

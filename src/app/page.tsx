@@ -42,9 +42,11 @@ const DESTINATIONS = [
 
 export default function HomePage() {
   return (
-    <div className="bg-[#fafaf9] pb-20">
+    <div className="bg-transparent pb-20">
       {/* Hero */}
-      <section className="mx-auto max-w-6xl px-4 pb-16 pt-12 sm:px-6 lg:pt-20">
+      <section className="relative mx-auto max-w-6xl overflow-hidden px-4 pb-16 pt-12 sm:px-6 lg:pt-20">
+        <div className="pointer-events-none absolute -left-16 top-24 h-56 w-56 rounded-full bg-[#cfe0ea]/40 blur-3xl float-orb" />
+        <div className="pointer-events-none absolute -right-20 top-40 h-64 w-64 rounded-full bg-[#2f7f9f]/10 blur-3xl float-orb-alt" />
         <div className="grid items-center gap-12 lg:grid-cols-[1.08fr_0.92fr]">
           <div className="space-y-6 text-center lg:text-left">
             <div className="inline-flex items-center gap-2 rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-[11px] font-semibold text-emerald-900">
@@ -66,14 +68,14 @@ export default function HomePage() {
             <div className="flex flex-col items-center gap-3 sm:flex-row lg:justify-start">
               <Link
                 href="/trips"
-                className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-stone-900 px-6 py-3.5 text-sm font-bold text-white shadow-sm transition hover:bg-stone-800 sm:w-auto"
+                className="btn-shine inline-flex w-full items-center justify-center gap-2 rounded-xl bg-stone-900 px-6 py-3.5 text-sm font-bold text-white shadow-sm transition hover:bg-stone-800 sm:w-auto"
               >
                 Explore open trips
                 <ArrowRight size={16} />
               </Link>
               <Link
                 href="/trips/new"
-                className="inline-flex w-full items-center justify-center gap-2 rounded-xl border border-stone-300 bg-white px-6 py-3.5 text-sm font-bold text-stone-800 transition hover:bg-stone-50 sm:w-auto"
+                className="btn-shine inline-flex w-full items-center justify-center gap-2 rounded-xl border border-stone-300 bg-white px-6 py-3.5 text-sm font-bold text-stone-800 transition hover:bg-stone-50 sm:w-auto"
               >
                 <Compass size={16} className="text-emerald-800" />
                 Post a trip
@@ -104,8 +106,8 @@ export default function HomePage() {
 
           {/* Hero visual: a real trip card */}
           <div className="relative mx-auto w-full max-w-md lg:max-w-none">
-            <div className="absolute -inset-6 rounded-[2.5rem] bg-gradient-to-br from-emerald-200/50 via-teal-100/40 to-amber-100/40 blur-2xl" />
-            <div className="relative rounded-3xl border border-stone-200 bg-white p-4 shadow-xl">
+            <div className="absolute -inset-6 rounded-[2.5rem] bg-gradient-to-br from-[#cfe0ea]/60 via-[#e2e8f0]/50 to-[#f8fafc] blur-2xl float-orb" />
+            <div className="tilt-card card-paper relative rounded-3xl border border-stone-200 bg-white p-4 shadow-xl">
               <div className="overflow-hidden rounded-2xl bg-gradient-to-br from-emerald-800 via-emerald-700 to-teal-700 p-5 text-white">
                 <div className="flex items-start justify-between gap-3">
                   <div>
@@ -241,7 +243,7 @@ export default function HomePage() {
           ].map((item) => (
             <div
               key={item.step}
-              className="group rounded-3xl border border-stone-200 bg-white p-5 shadow-xs transition hover:border-emerald-300"
+              className="tilt-card card-paper group rounded-3xl border border-stone-200 bg-white p-5 shadow-xs transition hover:border-emerald-300"
             >
               <div className="grid h-9 w-9 place-items-center rounded-xl bg-emerald-50 text-sm font-extrabold text-emerald-800">
                 {item.step}
@@ -278,7 +280,7 @@ export default function HomePage() {
             <Link
               key={destination.name}
               href={`/trips?destination=${encodeURIComponent(destination.name)}`}
-              className="group overflow-hidden rounded-3xl border border-stone-200 bg-white shadow-xs transition hover:border-stone-300 hover:shadow-sm"
+              className="tilt-card card-paper group overflow-hidden rounded-3xl border border-stone-200 bg-white shadow-xs"
             >
               <div className="relative h-44 overflow-hidden">
                 <img
@@ -393,13 +395,13 @@ export default function HomePage() {
           <div className="flex flex-wrap gap-2">
             <Link
               href="/register"
-              className="rounded-xl bg-emerald-700 px-5 py-3 text-xs font-bold text-white transition hover:bg-emerald-800"
+              className="btn-shine rounded-xl bg-emerald-700 px-5 py-3 text-xs font-bold text-white transition hover:bg-emerald-800"
             >
               Create account
             </Link>
             <Link
               href="/login"
-              className="rounded-xl border border-emerald-300 bg-white px-5 py-3 text-xs font-bold text-emerald-900 transition hover:bg-emerald-100"
+              className="btn-shine rounded-xl border border-emerald-300 bg-white px-5 py-3 text-xs font-bold text-emerald-900 transition hover:bg-emerald-100"
             >
               Sign in
             </Link>

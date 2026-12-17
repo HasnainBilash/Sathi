@@ -324,7 +324,7 @@ export default function PlanAndCostsTab({
           {canVote && (
             <button
               onClick={() => setShowAddForm(!showAddForm)}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#155e39] text-white text-xs font-bold"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#1d4f86] text-white text-xs font-bold"
             >
               <Plus size={14} /> {isHostOrMod ? "Add Line Item" : "Propose Item"}
             </button>
@@ -429,7 +429,7 @@ export default function PlanAndCostsTab({
                             setEditTitle(item.title);
                             setEditTotal(String(item.estimatedTotal));
                           }}
-                          className="text-stone-500 hover:text-[#155e39]"
+                          className="text-stone-500 hover:text-[#1d4f86]"
                         >
                           <Edit3 size={14} />
                         </button>
@@ -461,7 +461,7 @@ export default function PlanAndCostsTab({
                     />
                     <button
                       onClick={() => handleSaveEdit(item.id)}
-                      className="px-3 py-1.5 rounded-lg bg-[#155e39] text-white text-xs font-bold"
+                      className="px-3 py-1.5 rounded-lg bg-[#1d4f86] text-white text-xs font-bold"
                     >
                       Save v{item.version + 1}
                     </button>
@@ -499,7 +499,7 @@ export default function PlanAndCostsTab({
                       onClick={() => handleVote(item.id, "share")}
                       className={`px-3 py-1.5 rounded-lg text-xs font-bold border transition ${
                         myVote?.mode === "share"
-                          ? "bg-[#155e39] text-white border-[#155e39]"
+                          ? "bg-[#1d4f86] text-white border-[#1d4f86]"
                           : "bg-white text-stone-700 border-stone-200 hover:bg-stone-50"
                       }`}
                     >
@@ -605,7 +605,7 @@ export default function PlanAndCostsTab({
                     </button>
                     <button
                       onClick={() => handleRespondAddReq(ar.id, "approve")}
-                      className="p-1.5 rounded-lg bg-[#155e39] text-white"
+                      className="p-1.5 rounded-lg bg-[#1d4f86] text-white"
                     >
                       <Check size={14} />
                     </button>

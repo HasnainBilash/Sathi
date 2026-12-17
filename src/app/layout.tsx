@@ -44,7 +44,7 @@ export default function RootLayout({
           <main className="flex-1">{children}</main>
           <footer className="mt-20">
             <div className="mx-auto max-w-6xl px-4 sm:px-6">
-              <div className="overflow-hidden rounded-[32px] bg-[#0d2419] px-6 py-10 text-white sm:p-12">
+              <div className="overflow-hidden rounded-[32px] bg-[#173d68] px-6 py-10 text-white sm:p-12">
                 <div className="grid gap-10 lg:grid-cols-[1.15fr_0.85fr] lg:items-end">
                   <div>
                     <Logo variant="light" />
@@ -55,7 +55,7 @@ export default function RootLayout({
                     <div className="mt-6 flex flex-wrap gap-2">
                       <Link
                         href="/trips"
-                        className="inline-flex items-center gap-2 rounded-full bg-[#d8f3a1] px-4 py-2.5 text-xs font-bold text-[#0d2419] transition hover:bg-[#c8e88f]"
+                        className="inline-flex items-center gap-2 rounded-full bg-[#cfe0ea] px-4 py-2.5 text-xs font-bold text-[#173d68] transition hover:bg-[#b9d9e8]"
                       >
                         Explore trips
                       </Link>
@@ -70,7 +70,7 @@ export default function RootLayout({
 
                   <div className="grid grid-cols-2 gap-8 text-sm">
                     <div>
-                      <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-[#d8f3a1]/80">
+                      <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-[#cfe0ea]/80">
                         Explore
                       </p>
                       <div className="mt-3 flex flex-col gap-2">
@@ -86,7 +86,7 @@ export default function RootLayout({
                       </div>
                     </div>
                     <div>
-                      <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-[#d8f3a1]/80">
+                      <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-[#cfe0ea]/80">
                         Account
                       </p>
                       <div className="mt-3 flex flex-col gap-2">

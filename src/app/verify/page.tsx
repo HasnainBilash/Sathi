@@ -105,14 +105,14 @@ export default function VerifyPage() {
 
   if (authStatus === "loading" || !kycInfo) {
     return (
-      <div className="min-h-[70vh] flex items-center justify-center bg-[#fafaf9]">
+      <div className="min-h-[70vh] flex items-center justify-center bg-transparent">
         <p className="text-sm text-stone-500 font-medium">Loading verification status...</p>
       </div>
     );
   }
 
   return (
-    <div className="min-h-[85vh] bg-[#fafaf9] py-10 px-4">
+    <div className="min-h-[85vh] bg-transparent py-10 px-4">
       <div className="max-w-xl mx-auto">
         <div className="mb-6">
           <h1 className="text-2xl font-black text-stone-900 tracking-tight">
@@ -190,7 +190,7 @@ export default function VerifyPage() {
                       onClick={() => setDocumentType(type)}
                       className={`py-2.5 px-4 rounded-xl border text-sm font-semibold transition ${
                         documentType === type
-                          ? "bg-[#155e39] text-white border-[#155e39]"
+                          ? "bg-[#1d4f86] text-white border-[#1d4f86]"
                           : "bg-white text-stone-700 border-stone-200 hover:bg-stone-50"
                       }`}
                     >
@@ -210,7 +210,7 @@ export default function VerifyPage() {
                   value={documentNumber}
                   onChange={(e) => setDocumentNumber(e.target.value)}
                   placeholder={documentType === "nid" ? "e.g. 1995261234567" : "e.g. A01234567"}
-                  className="w-full px-4 py-2.5 rounded-xl border border-stone-200 text-sm focus:outline-none focus:ring-2 focus:ring-[#155e39]"
+                  className="w-full px-4 py-2.5 rounded-xl border border-stone-200 text-sm focus:outline-none focus:ring-2 focus:ring-[#1d4f86]"
                 />
               </div>
 
@@ -220,7 +220,7 @@ export default function VerifyPage() {
                     ID Front Photo *
                   </label>
                   <label className="flex items-center gap-2 px-4 py-3 rounded-xl border border-dashed border-stone-300 cursor-pointer hover:bg-stone-50 text-xs text-stone-600">
-                    <Upload size={16} className="text-[#155e39]" />
+                    <Upload size={16} className="text-[#1d4f86]" />
                     <span className="truncate">{frontFile ? frontFile.name : "Upload front image"}</span>
                     <input
                       type="file"
@@ -253,7 +253,7 @@ export default function VerifyPage() {
                   Selfie Holding Your ID *
                 </label>
                 <label className="flex items-center gap-2 px-4 py-3 rounded-xl border border-dashed border-stone-300 cursor-pointer hover:bg-stone-50 text-xs text-stone-600">
-                  <Upload size={16} className="text-[#155e39]" />
+                  <Upload size={16} className="text-[#1d4f86]" />
                   <span className="truncate">{selfieFile ? selfieFile.name : "Upload selfie holding ID"}</span>
                   <input
                     type="file"
@@ -265,7 +265,7 @@ export default function VerifyPage() {
               </div>
 
               <div className="bg-stone-50 border border-stone-200 rounded-xl p-3 text-xs text-stone-600 flex items-start gap-2">
-                <ShieldCheck size={16} className="text-[#155e39] shrink-0 mt-0.5" />
+                <ShieldCheck size={16} className="text-[#1d4f86] shrink-0 mt-0.5" />
                 <span>
                   Documents are stored encrypted in private storage, never exposed publicly,
                   and raw images are purged 30 days after verification.
@@ -275,7 +275,7 @@ export default function VerifyPage() {
               <button
                 type="submit"
                 disabled={submitting}
-                className="w-full py-3 rounded-xl bg-[#155e39] hover:bg-[#114b2d] text-white font-bold text-sm transition disabled:opacity-60"
+                className="btn-shine w-full py-3 rounded-xl bg-[#1d4f86] hover:bg-[#173d68] text-white font-bold text-sm transition disabled:opacity-60"
               >
                 {submitting ? "Submitting..." : "Submit for Manual Review"}
               </button>

@@ -66,17 +66,17 @@ export default function RegisterPage() {
   };
 
   return (
-    <div className="min-h-[85vh] flex items-center justify-center bg-[#fafaf9] px-4 py-12">
+    <div className="min-h-[85vh] flex items-center justify-center bg-transparent px-4 py-12">
       <div className="w-full max-w-md">
         <div className="text-center mb-8">
-          <div className="inline-flex items-center justify-center w-12 h-12 rounded-2xl bg-[#155e39] text-white font-black text-2xl shadow-sm mb-3">
+          <div className="inline-flex items-center justify-center w-12 h-12 rounded-2xl bg-[#1d4f86] text-white font-black text-2xl shadow-sm mb-3">
             সা
           </div>
           <h1 className="text-2xl font-black text-stone-900 tracking-tight">Create your Sathi profile</h1>
           <p className="text-stone-500 text-sm mt-1">Join the community of verified travelers across Bangladesh</p>
         </div>
 
-        <div className="bg-white rounded-3xl border border-stone-200/90 shadow-sm p-8">
+        <div className="tilt-card card-paper bg-white rounded-3xl border border-stone-200/90 shadow-sm p-8">
           {error && (
             <div className="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-xl mb-5 text-sm">
               {error}
@@ -91,7 +91,7 @@ export default function RegisterPage() {
                 name="name"
                 value={form.name}
                 onChange={handleChange}
-                className="w-full px-4 py-3 bg-stone-50 border border-stone-200 rounded-xl focus:bg-white focus:ring-2 focus:ring-[#155e39]/20 focus:border-[#155e39] outline-none transition text-stone-900 text-sm font-medium"
+                className="w-full px-4 py-3 bg-stone-50 border border-stone-200 rounded-xl focus:bg-white focus:ring-2 focus:ring-[#1d4f86]/20 focus:border-[#1d4f86] outline-none transition text-stone-900 text-sm font-medium"
                 placeholder="Tanvir Ahmed"
                 required
               />
@@ -104,7 +104,7 @@ export default function RegisterPage() {
                 name="email"
                 value={form.email}
                 onChange={handleChange}
-                className="w-full px-4 py-3 bg-stone-50 border border-stone-200 rounded-xl focus:bg-white focus:ring-2 focus:ring-[#155e39]/20 focus:border-[#155e39] outline-none transition text-stone-900 text-sm font-medium"
+                className="w-full px-4 py-3 bg-stone-50 border border-stone-200 rounded-xl focus:bg-white focus:ring-2 focus:ring-[#1d4f86]/20 focus:border-[#1d4f86] outline-none transition text-stone-900 text-sm font-medium"
                 placeholder="tanvir@example.com"
                 required
               />
@@ -119,7 +119,7 @@ export default function RegisterPage() {
                 name="phone"
                 value={form.phone}
                 onChange={handleChange}
-                className="w-full px-4 py-3 bg-stone-50 border border-stone-200 rounded-xl focus:bg-white focus:ring-2 focus:ring-[#155e39]/20 focus:border-[#155e39] outline-none transition text-stone-900 text-sm font-medium"
+                className="w-full px-4 py-3 bg-stone-50 border border-stone-200 rounded-xl focus:bg-white focus:ring-2 focus:ring-[#1d4f86]/20 focus:border-[#1d4f86] outline-none transition text-stone-900 text-sm font-medium"
                 placeholder="+8801700000000"
                 required
               />
@@ -133,7 +133,7 @@ export default function RegisterPage() {
                   name="password"
                   value={form.password}
                   onChange={handleChange}
-                  className="w-full px-4 py-3 bg-stone-50 border border-stone-200 rounded-xl focus:bg-white focus:ring-2 focus:ring-[#155e39]/20 focus:border-[#155e39] outline-none transition text-stone-900 text-sm font-medium pr-12"
+                  className="w-full px-4 py-3 bg-stone-50 border border-stone-200 rounded-xl focus:bg-white focus:ring-2 focus:ring-[#1d4f86]/20 focus:border-[#1d4f86] outline-none transition text-stone-900 text-sm font-medium pr-12"
                   placeholder="Min 6 characters"
                   required
                 />
@@ -154,7 +154,7 @@ export default function RegisterPage() {
                 name="confirmPassword"
                 value={form.confirmPassword}
                 onChange={handleChange}
-                className="w-full px-4 py-3 bg-stone-50 border border-stone-200 rounded-xl focus:bg-white focus:ring-2 focus:ring-[#155e39]/20 focus:border-[#155e39] outline-none transition text-stone-900 text-sm font-medium"
+                className="w-full px-4 py-3 bg-stone-50 border border-stone-200 rounded-xl focus:bg-white focus:ring-2 focus:ring-[#1d4f86]/20 focus:border-[#1d4f86] outline-none transition text-stone-900 text-sm font-medium"
                 placeholder="Re-enter password"
                 required
               />
@@ -163,7 +163,7 @@ export default function RegisterPage() {
             <button
               type="submit"
               disabled={loading}
-              className="w-full mt-2 bg-[#155e39] hover:bg-[#114b2d] active:scale-[0.99] text-white font-bold py-3.5 px-4 rounded-xl transition duration-150 disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2 shadow-sm text-sm"
+              className="btn-shine w-full mt-2 bg-[#2b6f9e] hover:bg-[#1f5880] active:scale-[0.99] text-white font-bold py-3.5 px-4 rounded-xl transition duration-150 disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2 shadow-sm text-sm"
             >
               {loading ? (
                 <div className="w-5 h-5 border-2 border-white border-t-transparent rounded-full animate-spin" />
@@ -178,7 +178,7 @@ export default function RegisterPage() {
 
           <div className="mt-6 pt-6 border-t border-stone-100 flex items-center justify-between text-xs text-stone-500">
             <span>Already registered?</span>
-            <Link href="/login" className="text-[#155e39] hover:underline font-bold">
+            <Link href="/login" className="text-[#1d4f86] hover:underline font-bold">
               Sign in →
             </Link>
           </div>

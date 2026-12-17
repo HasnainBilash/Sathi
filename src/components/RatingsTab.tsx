@@ -280,7 +280,7 @@ export default function RatingsTab({ tripId, tripStatus }: RatingsTabProps) {
             <button
               type="submit"
               disabled={submitting}
-              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#155e39] text-white text-sm font-bold hover:bg-[#114a2d] disabled:opacity-50"
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#1d4f86] text-white text-sm font-bold hover:bg-[#173d68] disabled:opacity-50"
             >
               <Star size={14} />
               {submitting ? "Saving..." : "Submit Blind Rating"}

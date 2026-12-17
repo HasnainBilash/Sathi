@@ -101,7 +101,7 @@ export default function ReportModal({
                   value={reason}
                   onChange={(e) => setReason(e.target.value)}
                   placeholder="Describe the safety issue, misleading payment, or rule violation..."
-                  className="w-full rounded-xl border border-stone-300 px-3 py-2 text-sm text-stone-900 focus:outline-none focus:ring-2 focus:ring-[#155e39]"
+                  className="w-full rounded-xl border border-stone-300 px-3 py-2 text-sm text-stone-900 focus:outline-none focus:ring-2 focus:ring-[#1d4f86]"
                   required
                 />
               </div>

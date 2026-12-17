@@ -68,7 +68,7 @@ export default function LoginPage() {
   };
 
   return (
-    <div className="min-h-[85vh] bg-[#fafaf9] px-4 py-8 sm:py-12">
+    <div className="min-h-[85vh] bg-transparent px-4 py-8 sm:py-12">
       <div className="mx-auto max-w-5xl">
         <div className="mb-6 flex justify-center">
           <Logo />
@@ -124,7 +124,7 @@ export default function LoginPage() {
           </section>
 
           {/* Sign in card */}
-          <section className="rounded-3xl border border-stone-200 bg-white p-6 shadow-sm sm:p-8">
+          <section className="tilt-card card-paper rounded-3xl border border-stone-200 bg-white p-6 shadow-sm sm:p-8">
             <div className="mb-5">
               <h2 className="text-2xl font-extrabold tracking-tight text-stone-900">
                 Welcome back
@@ -185,7 +185,7 @@ export default function LoginPage() {
               <button
                 type="submit"
                 disabled={loading}
-                className="flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-700 px-4 py-3.5 text-sm font-bold text-white transition hover:bg-emerald-800 disabled:cursor-not-allowed disabled:opacity-60"
+                className="btn-shine flex w-full items-center justify-center gap-2 rounded-xl bg-[#2b6f9e] px-4 py-3.5 text-sm font-bold text-white transition hover:bg-[#1f5880] disabled:cursor-not-allowed disabled:opacity-60"
               >
                 {loading ? (
                   <span className="h-5 w-5 animate-spin rounded-full border-2 border-white/40 border-t-white" />

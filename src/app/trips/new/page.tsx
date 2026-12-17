@@ -494,8 +494,8 @@ export default function NewTripPage() {
     return (
       <div className="flex min-h-[75vh] items-center justify-center bg-cream px-4">
         <div className="text-center">
-          <Loader2 className="mx-auto h-7 w-7 animate-spin text-[#1d4b35]" />
-          <p className="mt-3 text-sm font-semibold text-[#4d5a50]">Opening your host studio…</p>
+          <Loader2 className="mx-auto h-7 w-7 animate-spin text-[#2b6f9e]" />
+          <p className="mt-3 text-sm font-semibold text-[#53616e]">Opening your host studio…</p>
         </div>
       </div>
     );
@@ -504,7 +504,7 @@ export default function NewTripPage() {
   if (!isVerified) {
     return (
       <div className="flex min-h-[80vh] items-center justify-center bg-cream px-4 py-10">
-        <div className="w-full max-w-md rounded-[28px] border border-[#14201a]/10 bg-white p-8 text-center shadow-[0_24px_70px_-45px_rgba(12,24,18,0.5)]">
+        <div className="w-full max-w-md rounded-[28px] border border-[#101820]/10 bg-white p-8 text-center shadow-[0_24px_70px_-45px_rgba(12,24,18,0.5)]">
           <span className="mx-auto grid h-12 w-12 place-items-center rounded-2xl bg-amber-50 text-amber-700">
             <Lock size={24} />
           </span>
@@ -517,7 +517,7 @@ export default function NewTripPage() {
           </p>
           <Link
             href="/verify"
-            className="mt-6 inline-flex w-full items-center justify-center rounded-full bg-[#14201a] px-5 py-3 text-xs font-bold text-white transition hover:bg-[#24382c]"
+            className="btn-shine mt-6 inline-flex w-full items-center justify-center rounded-full bg-[#101820] px-5 py-3 text-xs font-bold text-white transition hover:bg-[#1f2937]"
           >
             Complete ID verification
           </Link>
@@ -530,8 +530,10 @@ export default function NewTripPage() {
   const canPublish = validItems.length > 0 && !invalidDates && title.trim() && destination.trim() && startDate && endDate;
 
   return (
-    <div className="min-h-[85vh] bg-cream px-4 py-8 sm:px-6 lg:py-12">
-      <div className="mx-auto max-w-7xl">
+    <div className="relative min-h-[85vh] overflow-hidden bg-transparent px-4 py-8 sm:px-6 lg:py-12">
+      <div className="pointer-events-none absolute -left-24 top-24 h-72 w-72 rounded-full bg-[#cfe0ea]/40 blur-3xl float-orb" />
+      <div className="pointer-events-none absolute -right-20 bottom-32 h-80 w-80 rounded-full bg-[#2f7f9f]/10 blur-3xl float-orb-alt" />
+      <div className="relative z-10 mx-auto max-w-7xl">
         <Link
           href="/trips"
           className="mb-5 inline-flex items-center gap-1.5 text-xs font-bold text-ink-soft transition hover:text-ink"
@@ -555,7 +557,7 @@ export default function NewTripPage() {
           </div>
           <div className="flex shrink-0 flex-wrap items-center gap-2">
             {aiCredits && (
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-[#14201a]/10 bg-white/75 px-3 py-1.5 text-[11px] font-bold text-ink-soft">
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-[#101820]/10 bg-white/75 px-3 py-1.5 text-[11px] font-bold text-ink-soft">
                 <Sparkles size={13} className="text-emerald-700" />
                 {aiCredits.tierLabel}: {aiCredits.remaining}/{aiCredits.monthlyLimit} AI credits
               </span>
@@ -564,7 +566,7 @@ export default function NewTripPage() {
               <button
                 type="button"
                 onClick={resetForm}
-                className="rounded-full border border-[#14201a]/15 bg-white/75 px-3 py-1.5 text-[11px] font-bold text-ink-soft transition hover:bg-white"
+                className="rounded-full border border-[#101820]/15 bg-white/75 px-3 py-1.5 text-[11px] font-bold text-ink-soft transition hover:bg-white"
               >
                 Start fresh
               </button>
@@ -604,16 +606,16 @@ export default function NewTripPage() {
                     onClick={() => jumpTo(item.n)}
                     className={`flex shrink-0 items-center gap-2 rounded-full border px-3 py-1.5 text-[11px] font-bold transition ${
                       active
-                        ? "border-[#14201a] bg-[#14201a] text-white"
+                        ? "border-[#101820] bg-[#101820] text-white"
                         : done
                           ? "border-emerald-200 bg-emerald-50 text-emerald-900"
-                          : "border-[#14201a]/10 bg-white/70 text-ink-soft hover:border-[#14201a]/25"
+                          : "border-[#101820]/10 bg-white/70 text-ink-soft hover:border-[#101820]/25"
                     }`}
                   >
                     <span
                       className={`grid h-5 w-5 place-items-center rounded-full text-[10px] ${
                         active
-                          ? "bg-[#d8f3a1] text-[#0d2419]"
+                          ? "bg-[#cfe0ea] text-[#173d68]"
                           : done
                             ? "bg-emerald-200 text-emerald-950"
                             : "bg-stone-100 text-stone-600"
@@ -627,7 +629,7 @@ export default function NewTripPage() {
               })}
             </div>
 
-            <div className="rounded-[28px] border border-[#14201a]/10 bg-white/90 p-5 shadow-[0_24px_70px_-45px_rgba(12,24,18,0.45)] backdrop-blur sm:p-7">
+            <div className="tilt-card card-paper rounded-[28px] border border-[#101820]/10 bg-white/90 p-5 shadow-[0_24px_70px_-45px_rgba(12,24,18,0.45)] backdrop-blur sm:p-7">
               {step === 1 && (
                 <div className="space-y-5">
                   <div>
@@ -649,7 +651,7 @@ export default function NewTripPage() {
                       value={title}
                       onChange={(event) => setTitle(event.target.value)}
                       placeholder="e.g. Bandarban Boga Lake & Keokradong Trek"
-                      className="w-full rounded-2xl border border-[#14201a]/15 bg-white px-4 py-3 text-sm outline-none transition focus:border-[#1d4b35] focus:ring-4 focus:ring-[#d8f3a1]/40"
+                      className="w-full rounded-2xl border border-[#101820]/15 bg-white px-4 py-3 text-sm outline-none transition focus:border-[#2b6f9e] focus:ring-4 focus:ring-[#cfe0ea]/40"
                     />
                   </div>
 
@@ -663,7 +665,7 @@ export default function NewTripPage() {
                       value={destination}
                       onChange={(event) => setDestination(event.target.value)}
                       placeholder="e.g. Ruma, Boga Lake, Keokradong"
-                      className="w-full rounded-2xl border border-[#14201a]/15 bg-white px-4 py-3 text-sm outline-none transition focus:border-[#1d4b35] focus:ring-4 focus:ring-[#d8f3a1]/40"
+                      className="w-full rounded-2xl border border-[#101820]/15 bg-white px-4 py-3 text-sm outline-none transition focus:border-[#2b6f9e] focus:ring-4 focus:ring-[#cfe0ea]/40"
                     />
                   </div>
 
@@ -677,7 +679,7 @@ export default function NewTripPage() {
                         type="date"
                         value={startDate}
                         onChange={(event) => setStartDate(event.target.value)}
-                        className="w-full rounded-2xl border border-[#14201a]/15 bg-white px-4 py-3 text-sm outline-none transition focus:border-[#1d4b35] focus:ring-4 focus:ring-[#d8f3a1]/40"
+                        className="w-full rounded-2xl border border-[#101820]/15 bg-white px-4 py-3 text-sm outline-none transition focus:border-[#2b6f9e] focus:ring-4 focus:ring-[#cfe0ea]/40"
                       />
                     </div>
                     <div className="space-y-2">
@@ -689,7 +691,7 @@ export default function NewTripPage() {
                         type="date"
                         value={endDate}
                         onChange={(event) => setEndDate(event.target.value)}
-                        className="w-full rounded-2xl border border-[#14201a]/15 bg-white px-4 py-3 text-sm outline-none transition focus:border-[#1d4b35] focus:ring-4 focus:ring-[#d8f3a1]/40"
+                        className="w-full rounded-2xl border border-[#101820]/15 bg-white px-4 py-3 text-sm outline-none transition focus:border-[#2b6f9e] focus:ring-4 focus:ring-[#cfe0ea]/40"
                       />
                     </div>
                   </div>
@@ -711,7 +713,7 @@ export default function NewTripPage() {
                         min="2"
                         value={maxMembers}
                         onChange={(event) => setMaxMembers(event.target.value)}
-                        className="w-full rounded-2xl border border-[#14201a]/15 bg-white px-4 py-3 text-sm outline-none transition focus:border-[#1d4b35] focus:ring-4 focus:ring-[#d8f3a1]/40"
+                        className="w-full rounded-2xl border border-[#101820]/15 bg-white px-4 py-3 text-sm outline-none transition focus:border-[#2b6f9e] focus:ring-4 focus:ring-[#cfe0ea]/40"
                       />
                       <p className="text-[11px] text-ink-soft">
                         Include you. Leave blank for no limit.
@@ -727,7 +729,7 @@ export default function NewTripPage() {
                         onChange={(event) =>
                           setGenderPreference(event.target.value as "mixed" | "women_only" | "men_only")
                         }
-                        className="w-full rounded-2xl border border-[#14201a]/15 bg-white px-4 py-3 text-sm outline-none transition focus:border-[#1d4b35] focus:ring-4 focus:ring-[#d8f3a1]/40"
+                        className="w-full rounded-2xl border border-[#101820]/15 bg-white px-4 py-3 text-sm outline-none transition focus:border-[#2b6f9e] focus:ring-4 focus:ring-[#cfe0ea]/40"
                       >
                         <option value="mixed">Mixed group</option>
                         <option value="women_only">Women-only</option>
@@ -746,7 +748,7 @@ export default function NewTripPage() {
                         type="datetime-local"
                         value={joinDeadline}
                         onChange={(event) => setJoinDeadline(event.target.value)}
-                        className="w-full rounded-2xl border border-[#14201a]/15 bg-white px-4 py-3 text-sm outline-none transition focus:border-[#1d4b35] focus:ring-4 focus:ring-[#d8f3a1]/40"
+                        className="w-full rounded-2xl border border-[#101820]/15 bg-white px-4 py-3 text-sm outline-none transition focus:border-[#2b6f9e] focus:ring-4 focus:ring-[#cfe0ea]/40"
                       />
                     </div>
                     <div className="space-y-2">
@@ -759,16 +761,16 @@ export default function NewTripPage() {
                         min="12"
                         value={ackHours}
                         onChange={(event) => setAckHours(event.target.value)}
-                        className="w-full rounded-2xl border border-[#14201a]/15 bg-white px-4 py-3 text-sm outline-none transition focus:border-[#1d4b35] focus:ring-4 focus:ring-[#d8f3a1]/40"
+                        className="w-full rounded-2xl border border-[#101820]/15 bg-white px-4 py-3 text-sm outline-none transition focus:border-[#2b6f9e] focus:ring-4 focus:ring-[#cfe0ea]/40"
                       />
                     </div>
                   </div>
 
-                  <div className="flex flex-col-reverse gap-2 border-t border-[#14201a]/10 pt-5 sm:flex-row sm:justify-end">
+                  <div className="flex flex-col-reverse gap-2 border-t border-[#101820]/10 pt-5 sm:flex-row sm:justify-end">
                     <button
                       type="button"
                       onClick={goNext}
-                      className="inline-flex items-center justify-center gap-2 rounded-full bg-[#14201a] px-5 py-3 text-xs font-bold text-white transition hover:bg-[#24382c]"
+                      className="btn-shine inline-flex items-center justify-center gap-2 rounded-full bg-[#101820] px-5 py-3 text-xs font-bold text-white transition hover:bg-[#1f2937]"
                     >
                       Continue to plan <ArrowRight size={15} />
                     </button>
@@ -788,7 +790,7 @@ export default function NewTripPage() {
                         you type.
                       </p>
                     </div>
-                    <span className="inline-flex w-fit items-center gap-1.5 rounded-full bg-[#d8f3a1]/60 px-3 py-1.5 text-[11px] font-bold text-[#14201a]">
+                    <span className="inline-flex w-fit items-center gap-1.5 rounded-full bg-[#cfe0ea]/60 px-3 py-1.5 text-[11px] font-bold text-[#101820]">
                       <Wallet size={14} /> {formatCurrency(total)} estimate
                     </span>
                   </div>
@@ -816,7 +818,7 @@ export default function NewTripPage() {
                         type="button"
                         onClick={handleGenerateAiPlan}
                         disabled={aiLoading || (aiCredits?.remaining === 0)}
-                        className="inline-flex shrink-0 items-center justify-center gap-2 rounded-xl bg-[#14201a] px-4 py-2.5 text-xs font-bold text-white transition hover:bg-[#24382c] disabled:cursor-not-allowed disabled:opacity-50"
+                        className="btn-shine inline-flex shrink-0 items-center justify-center gap-2 rounded-xl bg-[#101820] px-4 py-2.5 text-xs font-bold text-white transition hover:bg-[#1f2937] disabled:cursor-not-allowed disabled:opacity-50"
                       >
                         {aiLoading ? (
                           <>
@@ -854,7 +856,7 @@ export default function NewTripPage() {
                       <button
                         type="button"
                         onClick={addItem}
-                        className="inline-flex items-center gap-1.5 rounded-full border border-[#14201a]/15 bg-white px-3 py-1.5 text-[11px] font-bold text-ink transition hover:border-[#14201a]/30 hover:bg-white"
+                        className="inline-flex items-center gap-1.5 rounded-full border border-[#101820]/15 bg-white px-3 py-1.5 text-[11px] font-bold text-ink transition hover:border-[#101820]/30 hover:bg-white"
                       >
                         <Plus size={13} /> Add item
                       </button>
@@ -865,7 +867,7 @@ export default function NewTripPage() {
                       return (
                         <div
                           key={index}
-                          className="rounded-2xl border border-[#14201a]/10 bg-white p-3 shadow-[0_12px_30px_-28px_rgba(12,24,18,0.6)]"
+                          className="rounded-2xl border border-[#101820]/10 bg-white p-3 shadow-[0_12px_30px_-28px_rgba(12,24,18,0.6)]"
                         >
                           <div className="flex items-start gap-2">
                             <div className={`mt-1 grid h-8 w-8 shrink-0 place-items-center rounded-xl ${meta.className}`}>
@@ -881,7 +883,7 @@ export default function NewTripPage() {
                                 value={item.title}
                                 onChange={(event) => updateItem(index, { title: event.target.value })}
                                 placeholder="Item title"
-                                className="w-full rounded-xl border border-[#14201a]/15 bg-cream/60 px-3 py-2 text-xs font-semibold text-ink outline-none transition focus:border-[#1d4b35] focus:bg-white focus:ring-4 focus:ring-[#d8f3a1]/30"
+                                className="w-full rounded-xl border border-[#101820]/15 bg-cream/60 px-3 py-2 text-xs font-semibold text-ink outline-none transition focus:border-[#2b6f9e] focus:bg-white focus:ring-4 focus:ring-[#cfe0ea]/30"
                               />
                               <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
                                 <select
@@ -892,7 +894,7 @@ export default function NewTripPage() {
                                     })
                                   }
                                   aria-label="Category"
-                                  className="rounded-xl border border-[#14201a]/15 bg-white px-2 py-2 text-[11px] outline-none transition focus:border-[#1d4b35]"
+                                  className="rounded-xl border border-[#101820]/15 bg-white px-2 py-2 text-[11px] outline-none transition focus:border-[#2b6f9e]"
                                 >
                                   {CATEGORY_OPTIONS.map((category) => (
                                     <option key={category} value={category}>
@@ -906,7 +908,7 @@ export default function NewTripPage() {
                                     updateItem(index, { dayNumber: event.target.value })
                                   }
                                   aria-label="Day"
-                                  className="rounded-xl border border-[#14201a]/15 bg-white px-2 py-2 text-[11px] outline-none transition focus:border-[#1d4b35]"
+                                  className="rounded-xl border border-[#101820]/15 bg-white px-2 py-2 text-[11px] outline-none transition focus:border-[#2b6f9e]"
                                 >
                                   {dayOptions.map((day) => (
                                     <option key={day} value={day}>
@@ -923,12 +925,12 @@ export default function NewTripPage() {
                                   }
                                   placeholder="৳ Total"
                                   aria-label="Estimated total"
-                                  className="rounded-xl border border-[#14201a]/15 bg-white px-2 py-2 text-[11px] outline-none transition focus:border-[#1d4b35]"
+                                  className="rounded-xl border border-[#101820]/15 bg-white px-2 py-2 text-[11px] outline-none transition focus:border-[#2b6f9e]"
                                 />
                                 <button
                                   type="button"
                                   onClick={() => removeItem(index)}
-                                  className="grid place-items-center rounded-xl border border-[#14201a]/10 bg-white text-stone-500 transition hover:border-rose-200 hover:bg-rose-50 hover:text-rose-700"
+                                  className="grid place-items-center rounded-xl border border-[#101820]/10 bg-white text-stone-500 transition hover:border-rose-200 hover:bg-rose-50 hover:text-rose-700"
                                   aria-label="Remove item"
                                 >
                                   <Trash2 size={14} />
@@ -976,24 +978,24 @@ export default function NewTripPage() {
                     <button
                       type="button"
                       onClick={addItem}
-                      className="flex w-full items-center justify-center gap-2 rounded-2xl border border-dashed border-[#14201a]/20 bg-white/50 px-4 py-3 text-xs font-bold text-ink-soft transition hover:border-[#1d4b35]/40 hover:bg-white hover:text-ink"
+                      className="flex w-full items-center justify-center gap-2 rounded-2xl border border-dashed border-[#101820]/20 bg-white/50 px-4 py-3 text-xs font-bold text-ink-soft transition hover:border-[#2b6f9e]/40 hover:bg-white hover:text-ink"
                     >
                       <Plus size={15} /> Add another line item
                     </button>
                   </div>
 
-                  <div className="flex flex-col-reverse gap-2 border-t border-[#14201a]/10 pt-5 sm:flex-row sm:items-center sm:justify-between">
+                  <div className="flex flex-col-reverse gap-2 border-t border-[#101820]/10 pt-5 sm:flex-row sm:items-center sm:justify-between">
                     <button
                       type="button"
                       onClick={goBack}
-                      className="inline-flex items-center justify-center gap-2 rounded-full border border-[#14201a]/15 bg-white px-4 py-3 text-xs font-bold text-ink transition hover:bg-white"
+                      className="inline-flex items-center justify-center gap-2 rounded-full border border-[#101820]/15 bg-white px-4 py-3 text-xs font-bold text-ink transition hover:bg-white"
                     >
                       <ArrowLeft size={14} /> Back
                     </button>
                     <button
                       type="button"
                       onClick={goNext}
-                      className="inline-flex items-center justify-center gap-2 rounded-full bg-[#14201a] px-5 py-3 text-xs font-bold text-white transition hover:bg-[#24382c]"
+                      className="btn-shine inline-flex items-center justify-center gap-2 rounded-full bg-[#101820] px-5 py-3 text-xs font-bold text-white transition hover:bg-[#1f2937]"
                     >
                       Review trip <ArrowRight size={15} />
                     </button>
@@ -1014,7 +1016,7 @@ export default function NewTripPage() {
                   </div>
 
                   <div className="grid gap-3 sm:grid-cols-2">
-                    <div className="rounded-2xl border border-[#14201a]/10 bg-cream/60 p-4">
+                    <div className="rounded-2xl border border-[#101820]/10 bg-cream/60 p-4">
                       <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-ink-soft">
                         Trip
                       </p>
@@ -1026,7 +1028,7 @@ export default function NewTripPage() {
                         {destination.trim() || "No destination"}
                       </p>
                     </div>
-                    <div className="rounded-2xl border border-[#14201a]/10 bg-cream/60 p-4">
+                    <div className="rounded-2xl border border-[#101820]/10 bg-cream/60 p-4">
                       <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-ink-soft">
                         Dates & group
                       </p>
@@ -1042,7 +1044,7 @@ export default function NewTripPage() {
                             : "Men-only"}
                       </p>
                     </div>
-                    <div className="rounded-2xl border border-[#14201a]/10 bg-cream/60 p-4">
+                    <div className="rounded-2xl border border-[#101820]/10 bg-cream/60 p-4">
                       <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-ink-soft">
                         Cost
                       </p>
@@ -1052,7 +1054,7 @@ export default function NewTripPage() {
                         {maxMembers || "no limit"} max
                       </p>
                     </div>
-                    <div className="rounded-2xl border border-[#14201a]/10 bg-cream/60 p-4">
+                    <div className="rounded-2xl border border-[#101820]/10 bg-cream/60 p-4">
                       <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-ink-soft">
                         Deadlines
                       </p>
@@ -1070,7 +1072,7 @@ export default function NewTripPage() {
                     </div>
                   </div>
 
-                  <div className="rounded-2xl border border-[#14201a]/10 bg-white p-4">
+                  <div className="rounded-2xl border border-[#101820]/10 bg-white p-4">
                     <div className="flex items-center justify-between gap-3">
                       <h3 className="text-xs font-black uppercase tracking-[0.14em] text-ink-soft">
                         Line items ({validItems.length})
@@ -1079,7 +1081,7 @@ export default function NewTripPage() {
                         {formatCurrency(total)}
                       </span>
                     </div>
-                    <ul className="mt-3 divide-y divide-[#14201a]/10">
+                    <ul className="mt-3 divide-y divide-[#101820]/10">
                       {validItems.map((item, index) => (
                         <li key={index} className="flex items-center justify-between gap-3 py-2.5 text-xs">
                           <span className="min-w-0">
@@ -1101,7 +1103,7 @@ export default function NewTripPage() {
                     </ul>
                   </div>
 
-                  <div className="flex flex-col gap-2 rounded-2xl bg-[#14201a] p-4 text-white">
+                  <div className="flex flex-col gap-2 rounded-2xl bg-[#101820] p-4 text-white">
                     <div className="flex items-center justify-between gap-3 text-xs">
                       <span className="font-semibold text-white/70">Publish summary</span>
                       <span className="font-black">
@@ -1118,7 +1120,7 @@ export default function NewTripPage() {
                         type="button"
                         onClick={() => handleSubmit(true)}
                         disabled={submitting || !canPublish}
-                        className="inline-flex flex-1 items-center justify-center gap-2 rounded-full bg-[#d8f3a1] px-5 py-3 text-xs font-black text-[#0d2419] transition hover:bg-[#c8e88f] disabled:cursor-not-allowed disabled:opacity-50"
+                        className="btn-shine inline-flex flex-1 items-center justify-center gap-2 rounded-full bg-[#cfe0ea] px-5 py-3 text-xs font-black text-[#173d68] transition hover:bg-[#b9d9e8] disabled:cursor-not-allowed disabled:opacity-50"
                       >
                         {submitting ? "Publishing…" : "Publish trip"}
                       </button>
@@ -1133,11 +1135,11 @@ export default function NewTripPage() {
                     </div>
                   </div>
 
-                  <div className="flex flex-col-reverse gap-2 border-t border-[#14201a]/10 pt-5 sm:flex-row sm:items-center sm:justify-between">
+                  <div className="flex flex-col-reverse gap-2 border-t border-[#101820]/10 pt-5 sm:flex-row sm:items-center sm:justify-between">
                     <button
                       type="button"
                       onClick={goBack}
-                      className="inline-flex items-center justify-center gap-2 rounded-full border border-[#14201a]/15 bg-white px-4 py-3 text-xs font-bold text-ink transition hover:bg-white"
+                      className="inline-flex items-center justify-center gap-2 rounded-full border border-[#101820]/15 bg-white px-4 py-3 text-xs font-bold text-ink transition hover:bg-white"
                     >
                       <ArrowLeft size={14} /> Back to plan
                     </button>
@@ -1155,9 +1157,9 @@ export default function NewTripPage() {
 
           {/* Live preview */}
           <aside className="lg:sticky lg:top-24">
-            <div className="overflow-hidden rounded-[28px] bg-[#14201a] p-5 text-white shadow-[0_30px_80px_-40px_rgba(12,24,18,0.7)] sm:p-6">
+            <div className="tilt-card overflow-hidden rounded-[28px] bg-[#101820] p-5 text-white shadow-[0_30px_80px_-40px_rgba(12,24,18,0.7)] sm:p-6">
               <div className="flex items-center justify-between gap-3">
-                <span className="inline-flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-[0.16em] text-[#d8f3a1]/80">
+                <span className="inline-flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-[0.16em] text-[#cfe0ea]/80">
                   <Wallet size={14} /> Live budget
                 </span>
                 <span className="rounded-full bg-white/10 px-2.5 py-1 text-[10px] font-bold text-white/70">
@@ -1169,7 +1171,7 @@ export default function NewTripPage() {
                 {title.trim() || "Untitled trip"}
               </h2>
               <p className="mt-1 flex items-start gap-1.5 text-xs text-white/60">
-                <MapPin size={13} className="mt-0.5 shrink-0 text-[#d8f3a1]" />
+                <MapPin size={13} className="mt-0.5 shrink-0 text-[#cfe0ea]" />
                 {destination.trim() || "Add destinations to see them here"}
               </p>
 
@@ -1195,7 +1197,7 @@ export default function NewTripPage() {
                 </div>
                 <div className="flex items-center justify-between gap-3">
                   <span className="text-white/60">Per person at max</span>
-                  <span className="font-black text-[#d8f3a1]">
+                  <span className="font-black text-[#cfe0ea]">
                     {perPerson ? formatCurrency(perPerson) : "—"}
                   </span>
                 </div>
@@ -1230,7 +1232,7 @@ export default function NewTripPage() {
                   type="button"
                   onClick={() => handleSubmit(true)}
                   disabled={submitting || !canPublish}
-                  className="inline-flex w-full items-center justify-center gap-2 rounded-full bg-[#d8f3a1] px-4 py-3 text-xs font-black text-[#0d2419] transition hover:bg-[#c8e88f] disabled:cursor-not-allowed disabled:opacity-50"
+                  className="inline-flex w-full items-center justify-center gap-2 rounded-full bg-[#cfe0ea] px-4 py-3 text-xs font-black text-[#173d68] transition hover:bg-[#b9d9e8] disabled:cursor-not-allowed disabled:opacity-50"
                 >
                   {submitting ? "Publishing…" : "Publish trip"}
                 </button>
@@ -1251,7 +1253,7 @@ export default function NewTripPage() {
         </div>
 
         {/* Mobile bottom bar */}
-        <div className="fixed inset-x-0 bottom-0 z-40 border-t border-[#14201a]/10 bg-[#f6f3ec]/95 px-3 py-2.5 backdrop-blur lg:hidden">
+        <div className="fixed inset-x-0 bottom-0 z-40 border-t border-[#101820]/10 bg-[#eef2f6]/95 px-3 py-2.5 backdrop-blur lg:hidden">
           <div className="mx-auto flex max-w-md items-center justify-between gap-2">
             <div>
               <p className="text-[9px] font-bold uppercase tracking-[0.12em] text-ink-soft">
@@ -1264,7 +1266,7 @@ export default function NewTripPage() {
                 type="button"
                 onClick={() => handleSubmit(false)}
                 disabled={submitting}
-                className="rounded-full border border-[#14201a]/15 bg-white px-3 py-2 text-[10px] font-bold text-ink"
+                className="rounded-full border border-[#101820]/15 bg-white px-3 py-2 text-[10px] font-bold text-ink"
               >
                 Draft
               </button>
@@ -1272,7 +1274,7 @@ export default function NewTripPage() {
                 type="button"
                 onClick={() => handleSubmit(true)}
                 disabled={submitting || !canPublish}
-                className="rounded-full bg-[#14201a] px-4 py-2 text-[10px] font-bold text-white disabled:opacity-50"
+                className="btn-shine rounded-full bg-[#101820] px-4 py-2 text-[10px] font-bold text-white hover:bg-[#1f2937] disabled:opacity-50"
               >
                 {submitting ? "Working…" : "Publish"}
               </button>

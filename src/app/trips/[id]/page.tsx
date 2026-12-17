@@ -15,6 +15,7 @@ import {
   FileText,
   UserMinus,
   Crown,
+  Link2,
 } from "lucide-react";
 import { useRouteId } from "@/lib/useRouteId";
 import PlanAndCostsTab, {
@@ -94,6 +95,8 @@ export default function TripDetailPage() {
   const [error, setError] = useState("");
   const requestIdRef = useRef(0);
   const [actionMsg, setActionMsg] = useState("");
+  const [copied, setCopied] = useState(false);
+  const copyTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [introMessage, setIntroMessage] = useState("");
   const [cancelReason, setCancelReason] = useState("");
   const [showCancelBox, setShowCancelBox] = useState(false);
@@ -101,7 +104,9 @@ export default function TripDetailPage() {
 
   const loadTrip = useCallback(async () => {
     if (!tripId) return;
-    const res = await fetch(`/api/trips/${tripId}?t=${Date.now()}`, { cache: "no-store" });
+    const res = await fetch(`/api/trips/${tripId}?t=${Date.now()}&fresh=1`, {
+      cache: "no-store",
+    });
     const data = await res.json();
     if (!res.ok) {
       setError(data.error || "Unable to load trip");
@@ -134,6 +139,17 @@ export default function TripDetailPage() {
       });
     return () => controller.abort();
   }, [tripId]);
+
+  const handleCopyLink = async () => {
+    try {
+      await navigator.clipboard.writeText(window.location.href);
+      setCopied(true);
+      if (copyTimer.current) clearTimeout(copyTimer.current);
+      copyTimer.current = setTimeout(() => setCopied(false), 2000);
+    } catch {
+      setActionMsg("Copy the link from your browser address bar.");
+    }
+  };
 
   const handleJoinRequest = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -236,18 +252,18 @@ export default function TripDetailPage() {
   const isBootstrapping = !tripId || loadedTripId !== tripId;
   if (isBootstrapping) {
     return (
-      <div className="min-h-[85vh] bg-[#f6f3ec] px-4 py-8">
+      <div className="min-h-[85vh] bg-[#eef2f6] px-4 py-8">
         <div className="mx-auto max-w-5xl">
           <div className="h-9 w-40 animate-pulse rounded-full bg-[#dfe3d8]" />
-          <div className="mt-5 overflow-hidden rounded-[28px] border border-[#1b2a21]/10 bg-white shadow-[0_24px_70px_-45px_rgba(12,24,18,0.45)]">
-            <div className="h-56 animate-pulse bg-[#d9ded2] sm:h-72" />
+          <div className="mt-5 overflow-hidden rounded-[28px] border border-[#1e293b]/10 bg-white shadow-[0_24px_70px_-45px_rgba(12,24,18,0.45)]">
+            <div className="h-56 animate-pulse bg-[#e2e8f0] sm:h-72" />
             <div className="space-y-4 p-6 sm:p-8">
               <div className="flex flex-wrap gap-2">
                 <div className="h-6 w-24 animate-pulse rounded-full bg-[#dfe3d8]" />
                 <div className="h-6 w-28 animate-pulse rounded-full bg-[#e8e6dc]" />
               </div>
-              <div className="h-9 w-3/4 animate-pulse rounded-2xl bg-[#d5d9cd]" />
-              <div className="h-4 w-1/2 animate-pulse rounded-xl bg-[#e5e4d9]" />
+              <div className="h-9 w-3/4 animate-pulse rounded-2xl bg-[#cbd5e1]" />
+              <div className="h-4 w-1/2 animate-pulse rounded-xl bg-[#e2e8f0]" />
               <div className="grid gap-3 sm:grid-cols-3">
                 <div className="h-20 animate-pulse rounded-2xl bg-[#e9e7dc]" />
                 <div className="h-20 animate-pulse rounded-2xl bg-[#e9e7dc]" />
@@ -256,8 +272,8 @@ export default function TripDetailPage() {
             </div>
           </div>
           <div className="mt-6 grid gap-4 lg:grid-cols-[1.4fr_0.9fr]">
-            <div className="h-64 animate-pulse rounded-[28px] bg-[#e7e5d9]" />
-            <div className="h-64 animate-pulse rounded-[28px] bg-[#dfe2d6]" />
+            <div className="h-64 animate-pulse rounded-[28px] bg-[#e2e8f0]" />
+            <div className="h-64 animate-pulse rounded-[28px] bg-[#dbe3ea]" />
           </div>
         </div>
       </div>
@@ -266,20 +282,20 @@ export default function TripDetailPage() {
 
   if (error || !trip) {
     return (
-      <div className="flex min-h-[75vh] items-center justify-center bg-[#f6f3ec] px-4 py-10">
-        <div className="w-full max-w-md rounded-[28px] border border-[#1b2a21]/10 bg-white p-8 text-center shadow-[0_24px_70px_-45px_rgba(12,24,18,0.45)]">
+      <div className="flex min-h-[75vh] items-center justify-center bg-[#eef2f6] px-4 py-10">
+        <div className="w-full max-w-md rounded-[28px] border border-[#1e293b]/10 bg-white p-8 text-center shadow-[0_24px_70px_-45px_rgba(12,24,18,0.45)]">
           <div className="mx-auto grid h-12 w-12 place-items-center rounded-2xl bg-rose-50 text-rose-700">
             <Lock size={22} />
           </div>
-          <h1 className="mt-4 text-xl font-black tracking-tight text-[#14201a]">
+          <h1 className="mt-4 text-xl font-black tracking-tight text-[#101820]">
             {error && error.includes("Could not load") ? "Couldn&apos;t load this trip" : "Trip not found"}
           </h1>
-          <p className="mt-2 text-sm leading-relaxed text-[#5b665d]">
+          <p className="mt-2 text-sm leading-relaxed text-[#53616e]">
             {error || "The trip may have been cancelled, archived, or the link may be incorrect."}
           </p>
           <Link
             href="/trips"
-            className="mt-6 inline-flex items-center justify-center rounded-xl bg-[#14201a] px-5 py-2.5 text-xs font-bold text-white transition hover:bg-[#24382c]"
+            className="btn-shine mt-6 inline-flex items-center justify-center rounded-xl bg-[#101820] px-5 py-2.5 text-xs font-bold text-white transition hover:bg-[#1f2937]"
           >
             ← Back to discovery
           </Link>
@@ -294,10 +310,10 @@ export default function TripDetailPage() {
   const totalEstimated = trip.lineItems.reduce((s, i) => s + i.estimatedTotal, 0);
 
   return (
-    <div className="min-h-[85vh] bg-[#fafaf9] py-8 px-4">
+    <div className="min-h-[85vh] bg-transparent py-8 px-4">
       <div className="max-w-4xl mx-auto space-y-6">
         {/* Header Card */}
-        <div className="bg-white rounded-3xl border border-stone-200 p-6 sm:p-8 shadow-2xs">
+        <div className="tilt-card card-paper bg-white rounded-3xl border border-stone-200 p-6 sm:p-8 shadow-2xs">
           <div className="flex flex-wrap items-center justify-between gap-3 mb-3">
             <div className="flex items-center gap-2">
               <span className="px-3 py-1 rounded-full bg-emerald-50 text-emerald-700 text-xs font-bold uppercase">
@@ -320,6 +336,14 @@ export default function TripDetailPage() {
                     <FileText size={14} /> Trip Manifest
                   </Link>
                 )}
+              <button
+                type="button"
+                onClick={() => void handleCopyLink()}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-stone-200 bg-white px-3.5 py-1.5 text-xs font-bold text-stone-700 transition hover:bg-stone-50"
+              >
+                {copied ? <Check size={14} /> : <Link2 size={14} />}
+                {copied ? "Link copied" : "Copy link"}
+              </button>
               <ReportModal
                 targetType="trip"
                 targetId={trip.id}
@@ -335,7 +359,7 @@ export default function TripDetailPage() {
 
           <div className="flex flex-wrap gap-4 text-xs text-stone-600 mt-3">
             <span className="flex items-center gap-1.5">
-              <MapPin size={14} className="text-[#155e39]" /> {destLabel}
+              <MapPin size={14} className="text-[#1d4f86]" /> {destLabel}
             </span>
             <span className="flex items-center gap-1.5">
               <Calendar size={14} className="text-stone-400" />
@@ -384,7 +408,7 @@ export default function TripDetailPage() {
 
         {/* Host Lifecycle Controls */}
         {trip.isHost && !["settled", "cancelled", "archived"].includes(trip.status) && (
-          <div className="bg-white rounded-3xl border border-stone-200 p-5 flex flex-wrap items-center justify-between gap-3">
+          <div className="tilt-card card-paper bg-white rounded-3xl border border-stone-200 p-5 flex flex-wrap items-center justify-between gap-3">
             <span className="text-xs font-bold uppercase tracking-wider text-stone-500">
               Host Controls
             </span>
@@ -392,7 +416,7 @@ export default function TripDetailPage() {
               {trip.status === "draft" && (
                 <button
                   onClick={() => handleTransition("publish")}
-                  className="px-4 py-2 rounded-xl bg-[#155e39] text-white text-xs font-bold"
+                  className="px-4 py-2 rounded-xl bg-[#1d4f86] text-white text-xs font-bold"
                 >
                   Publish Trip
                 </button>
@@ -453,7 +477,7 @@ export default function TripDetailPage() {
 
         {/* Join Request Box for Verified Non-Members */}
         {!trip.isMember && (
-          <div className="bg-white rounded-3xl border border-stone-200 p-6">
+          <div className="tilt-card card-paper bg-white rounded-3xl border border-stone-200 p-6">
             {trip.previewOnly ? (
               <div className="flex items-center justify-between gap-4">
                 <div className="flex items-center gap-2 text-sm text-stone-700">
@@ -462,7 +486,7 @@ export default function TripDetailPage() {
                 </div>
                 <Link
                   href={session ? "/verify" : "/login"}
-                  className="px-4 py-2 rounded-xl bg-[#155e39] text-white text-xs font-bold shrink-0"
+                  className="px-4 py-2 rounded-xl bg-[#1d4f86] text-white text-xs font-bold shrink-0"
                 >
                   {session ? "Verify ID" : "Sign In"}
                 </Link>
@@ -470,7 +494,7 @@ export default function TripDetailPage() {
             ) : trip.myJoinRequest ? (
               <div className="text-sm text-stone-700">
                 Your join request status:{" "}
-                <span className="font-bold uppercase text-[#155e39]">
+                <span className="font-bold uppercase text-[#1d4f86]">
                   {trip.myJoinRequest.status}
                 </span>
               </div>
@@ -486,7 +510,7 @@ export default function TripDetailPage() {
                 />
                 <button
                   type="submit"
-                  className="px-5 py-2.5 rounded-xl bg-[#155e39] hover:bg-[#114b2d] text-white text-xs font-bold transition"
+                  className="btn-shine px-5 py-2.5 rounded-xl bg-[#1d4f86] hover:bg-[#173d68] text-white text-xs font-bold transition"
                 >
                   Send Join Request
                 </button>
@@ -512,7 +536,7 @@ export default function TripDetailPage() {
                   onClick={() => setActiveTab(tab.id)}
                   className={`px-4 py-2 rounded-xl text-xs font-bold transition ${
                     activeTab === tab.id
-                      ? "bg-[#155e39] text-white"
+                      ? "bg-[#1d4f86] text-white"
                       : "text-stone-600 hover:bg-stone-100"
                   }`}
                 >
@@ -551,7 +575,7 @@ export default function TripDetailPage() {
           </div>
         ) : (
           !trip.previewOnly && (
-            <div className="bg-white rounded-3xl border border-stone-200 p-6">
+            <div className="tilt-card card-paper bg-white rounded-3xl border border-stone-200 p-6">
               <h2 className="text-base font-bold text-stone-900 mb-4">
                 Planned Line Items ({trip.lineItems.length})
               </h2>
@@ -580,7 +604,7 @@ export default function TripDetailPage() {
 
         {/* Host: Pending Join Requests */}
         {trip.isHost && trip.joinRequests.length > 0 && (
-          <div className="bg-white rounded-3xl border border-stone-200 p-6">
+          <div className="tilt-card card-paper bg-white rounded-3xl border border-stone-200 p-6">
             <h2 className="text-base font-bold text-stone-900 mb-4">
               Pending Join Requests ({trip.joinRequests.length})
             </h2>
@@ -598,7 +622,7 @@ export default function TripDetailPage() {
                       <div className="flex items-center gap-2">
                         <Link
                           href={`/users/${jr.user.id}`}
-                          className="font-bold text-sm text-stone-900 hover:text-[#155e39] hover:underline"
+                          className="font-bold text-sm text-stone-900 hover:text-[#1d4f86] hover:underline"
                         >
                           {jr.user.fullName}
                         </Link>
@@ -628,7 +652,7 @@ export default function TripDetailPage() {
                       </button>
                       <button
                         onClick={() => handleRespondRequest(jr.id, "accept")}
-                        className="inline-flex items-center gap-1 px-3.5 py-1.5 rounded-xl bg-[#155e39] text-white text-xs font-bold"
+                        className="inline-flex items-center gap-1 px-3.5 py-1.5 rounded-xl bg-[#1d4f86] text-white text-xs font-bold"
                       >
                         <Check size={14} /> Accept
                       </button>
@@ -674,7 +698,7 @@ export default function TripDetailPage() {
                           onClick={() =>
                             handleMemberAction(m.userId, "promote_moderator")
                           }
-                          className="inline-flex items-center gap-1 text-[11px] font-bold text-stone-600 hover:text-[#155e39]"
+                          className="inline-flex items-center gap-1 text-[11px] font-bold text-stone-600 hover:text-[#1d4f86]"
                         >
                           <Crown size={12} /> Make Mod
                         </button>

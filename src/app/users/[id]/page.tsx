@@ -76,7 +76,7 @@ export default function UserProfilePage() {
 
   if (loading) {
     return (
-      <div className="min-h-[60vh] flex items-center justify-center bg-[#fafaf9]">
+      <div className="min-h-[60vh] flex items-center justify-center bg-transparent">
         <p className="text-sm text-stone-500">Loading traveler profile...</p>
       </div>
     );
@@ -84,10 +84,10 @@ export default function UserProfilePage() {
 
   if (error || !data) {
     return (
-      <div className="min-h-[60vh] flex items-center justify-center bg-[#fafaf9] px-4">
+      <div className="min-h-[60vh] flex items-center justify-center bg-transparent px-4">
         <div className="max-w-md bg-white rounded-3xl border border-stone-200 p-8 text-center">
           <p className="font-bold text-stone-900">{error || "Profile not found"}</p>
-          <Link href="/trips" className="text-xs font-bold text-[#155e39] underline mt-3 inline-block">
+          <Link href="/trips" className="text-xs font-bold text-[#1d4f86] underline mt-3 inline-block">
             Back to Discover
           </Link>
         </div>
@@ -98,7 +98,7 @@ export default function UserProfilePage() {
   const { user, reputation, visibleRatings, canSeeAudit, unresolvedAudit } = data;
 
   return (
-    <div className="min-h-screen bg-[#fafaf9] py-10 px-4">
+    <div className="min-h-screen bg-transparent py-10 px-4">
       <div className="max-w-4xl mx-auto space-y-6">
         <div className="bg-white rounded-3xl border border-stone-200 p-6 flex flex-wrap items-start justify-between gap-4">
           <div>

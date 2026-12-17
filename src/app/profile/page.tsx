@@ -197,10 +197,10 @@ export default function ProfilePage() {
     reputation.disputesLostAsPayer + reputation.disputesLostAsDisputer;
 
   return (
-    <div className="min-h-[85vh] bg-[#fafaf9] py-8 sm:py-12 px-4 sm:px-6">
+    <div className="min-h-[85vh] bg-transparent py-8 sm:py-12 px-4 sm:px-6">
       <div className="mx-auto max-w-5xl space-y-6">
         {/* Header */}
-        <div className="rounded-3xl border border-stone-200 bg-white p-6 shadow-xs sm:p-8">
+        <div className="tilt-card card-paper rounded-3xl border border-stone-200 bg-white p-6 shadow-xs sm:p-8">
           <div className="flex flex-col gap-6 sm:flex-row sm:items-start sm:justify-between">
             <div className="flex items-start gap-4">
               <UserAvatar
@@ -245,7 +245,7 @@ export default function ProfilePage() {
             <div className="flex flex-wrap items-center gap-2">
               <Link
                 href="/trips/new"
-                className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-700 px-4 py-2 text-xs font-bold text-white transition hover:bg-emerald-800"
+                className="btn-shine inline-flex items-center gap-1.5 rounded-xl bg-[#2b6f9e] px-4 py-2 text-xs font-bold text-white transition hover:bg-[#1f5880]"
               >
                 <Compass size={14} />
                 Post a trip
@@ -284,7 +284,7 @@ export default function ProfilePage() {
 
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
           {/* Reputation breakdown */}
-          <section className="rounded-3xl border border-stone-200 bg-white p-6 lg:col-span-5">
+          <section className="tilt-card card-paper rounded-3xl border border-stone-200 bg-white p-6 lg:col-span-5">
             <div className="flex items-center gap-2">
               <Award size={18} className="text-emerald-700" />
               <h2 className="text-base font-bold text-stone-900">Reputation breakdown</h2>
@@ -326,7 +326,7 @@ export default function ProfilePage() {
           </section>
 
           {/* Travel history */}
-          <section className="rounded-3xl border border-stone-200 bg-white p-6 lg:col-span-7">
+          <section className="tilt-card card-paper rounded-3xl border border-stone-200 bg-white p-6 lg:col-span-7">
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2">
                 <MapPin size={18} className="text-emerald-700" />
@@ -510,7 +510,7 @@ function StatCard({
   icon?: ReactNode;
 }) {
   return (
-    <div className="rounded-2xl border border-stone-200 bg-white p-4">
+    <div className="tilt-card card-paper rounded-2xl border border-stone-200 bg-white p-4">
       <div className="flex items-center justify-between text-stone-400">
         <span className="text-[11px] font-bold uppercase tracking-wider">{label}</span>
         {icon}

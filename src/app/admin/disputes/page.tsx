@@ -88,7 +88,7 @@ export default function AdminDisputesPage() {
 
   if (status === "loading") {
     return (
-      <div className="min-h-[60vh] flex items-center justify-center bg-[#fafaf9]">
+      <div className="min-h-[60vh] flex items-center justify-center bg-transparent">
         <p className="text-sm text-stone-500">Loading escalated disputes...</p>
       </div>
     );
@@ -96,7 +96,7 @@ export default function AdminDisputesPage() {
 
   if (session?.user?.role !== "admin") {
     return (
-      <div className="min-h-[60vh] flex items-center justify-center bg-[#fafaf9] px-4">
+      <div className="min-h-[60vh] flex items-center justify-center bg-transparent px-4">
         <div className="max-w-md bg-white rounded-3xl border border-stone-200 p-8 text-center">
           <ShieldAlert className="mx-auto text-rose-600 mb-3" size={28} />
           <h1 className="text-xl font-bold text-stone-900">Admin Access Only</h1>
@@ -110,14 +110,14 @@ export default function AdminDisputesPage() {
 
   if (loading) {
     return (
-      <div className="min-h-[60vh] flex items-center justify-center bg-[#fafaf9]">
+      <div className="min-h-[60vh] flex items-center justify-center bg-transparent">
         <p className="text-sm text-stone-500">Loading escalated disputes...</p>
       </div>
     );
   }
 
   return (
-    <div className="min-h-screen bg-[#fafaf9] py-10 px-4">
+    <div className="min-h-screen bg-transparent py-10 px-4">
       <div className="max-w-4xl mx-auto space-y-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
@@ -194,7 +194,7 @@ export default function AdminDisputesPage() {
                   </div>
                   <Link
                     href={`/trips/${d.tripId}`}
-                    className="inline-flex items-center gap-1 text-xs font-bold text-[#155e39] hover:underline"
+                    className="inline-flex items-center gap-1 text-xs font-bold text-[#1d4f86] hover:underline"
                   >
                     Open Trip <ExternalLink size={12} />
                   </Link>

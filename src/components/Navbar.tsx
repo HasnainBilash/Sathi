@@ -36,7 +36,7 @@ export default function Navbar() {
       : pathname === href || pathname.startsWith(`${href}/`);
 
   return (
-    <nav className="sticky top-0 z-50 border-b border-[#14201a]/10 bg-[#f6f3ec]/85 backdrop-blur-xl">
+    <nav className="sticky top-0 z-50 border-b border-[#101820]/10 bg-[#eef2f6]/85 backdrop-blur-xl">
       <div className="mx-auto max-w-7xl px-4 sm:px-6">
         <div className="flex h-[72px] items-center justify-between gap-3">
           <Logo />
@@ -45,19 +45,19 @@ export default function Navbar() {
           <form
             action="/trips"
             method="get"
-            className="hidden items-center gap-2 rounded-full border border-[#14201a]/10 bg-white/75 px-3 py-2 transition focus-within:border-[#1d4b35]/50 focus:bg-white focus:ring-4 focus:ring-[#d8f3a1]/40 lg:flex"
+            className="hidden items-center gap-2 rounded-full border border-[#101820]/10 bg-white/75 px-3 py-2 transition focus-within:border-[#2b6f9e]/50 focus:bg-white focus:ring-4 focus:ring-[#cfe0ea]/40 lg:flex"
           >
-            <Search size={15} className="text-[#6b756c]" />
+            <Search size={15} className="text-[#5b6875]" />
             <input
               type="search"
               name="destination"
               placeholder="Search destinations or trips..."
-              className="w-60 bg-transparent text-sm text-[#14201a] outline-none placeholder:text-[#8a9188]"
+              className="w-60 bg-transparent text-sm text-[#101820] outline-none placeholder:text-[#6b7785]"
             />
             <button
               type="submit"
               aria-label="Search trips"
-              className="grid h-7 w-7 place-items-center rounded-full bg-[#14201a] text-white transition hover:bg-[#24382c]"
+              className="grid h-7 w-7 place-items-center rounded-full bg-[#101820] text-white transition hover:bg-[#1f2937]"
             >
               <MapPin size={13} />
             </button>
@@ -69,8 +69,8 @@ export default function Navbar() {
               href="/trips"
               className={`rounded-full px-3 py-2 text-xs font-semibold transition ${
                 isActive("/trips")
-                  ? "bg-[#14201a] text-white"
-                  : "text-[#3f4a42] hover:bg-[#14201a]/5"
+                  ? "bg-[#101820] text-white"
+                  : "text-[#3e4a56] hover:bg-[#101820]/5"
               }`}
             >
               Explore
@@ -78,13 +78,19 @@ export default function Navbar() {
             {session && (
               <Link
                 href="/my-trips"
+                onMouseEnter={() => {
+                  void fetch("/api/my-trips").catch(() => {});
+                }}
+                onFocus={() => {
+                  void fetch("/api/my-trips").catch(() => {});
+                }}
                 className={`inline-flex items-center gap-1.5 rounded-full px-3 py-2 text-xs font-semibold transition ${
                   isActive("/my-trips")
-                    ? "bg-[#14201a] text-white"
-                    : "text-[#3f4a42] hover:bg-[#14201a]/5"
+                    ? "bg-[#101820] text-white"
+                    : "text-[#3e4a56] hover:bg-[#101820]/5"
                 }`}
               >
-                <Compass size={14} className={isActive("/my-trips") ? "text-[#d8f3a1]" : ""} />
+                <Compass size={14} className={isActive("/my-trips") ? "text-[#cfe0ea]" : ""} />
                 My trips
               </Link>
             )}
@@ -98,7 +104,7 @@ export default function Navbar() {
             )}
             <Link
               href="/trips/new"
-              className="ml-1 inline-flex items-center gap-1.5 rounded-full bg-[#1d4b35] px-3.5 py-2 text-xs font-bold text-white transition hover:bg-[#143524]"
+              className="ml-1 inline-flex items-center gap-1.5 rounded-full bg-[#2b6f9e] px-3.5 py-2 text-xs font-bold text-white transition hover:bg-[#1f5880]"
             >
               <PlusCircle size={14} />
               Post a trip
@@ -113,7 +119,7 @@ export default function Navbar() {
                   href="/verify"
                   className={`hidden items-center gap-1.5 rounded-full px-2.5 py-2 text-[11px] font-semibold transition lg:inline-flex ${
                     session.user.kycStatus === "verified"
-                      ? "text-[#1d4b35] hover:bg-[#d8f3a1]/30"
+                      ? "text-[#2b6f9e] hover:bg-[#cfe0ea]/30"
                       : "text-amber-800 hover:bg-amber-100"
                   }`}
                 >
@@ -122,14 +128,14 @@ export default function Navbar() {
                 </Link>
                 <Link
                   href="/profile"
-                  className="flex items-center gap-1.5 rounded-full border border-[#14201a]/10 bg-white/70 py-1 pl-1 pr-2.5 transition hover:border-[#14201a]/25 hover:shadow-sm"
+                  className="flex items-center gap-1.5 rounded-full border border-[#101820]/10 bg-white/70 py-1 pl-1 pr-2.5 transition hover:border-[#101820]/25 hover:shadow-sm"
                 >
                   <UserAvatar
                     name={session.user?.name || "Traveler"}
                     size="sm"
                     showBadge={false}
                   />
-                  <span className="max-w-24 truncate text-xs font-bold text-[#14201a]">
+                  <span className="max-w-24 truncate text-xs font-bold text-[#101820]">
                     {session.user?.name?.split(" ")[0]}
                   </span>
                 </Link>
@@ -138,7 +144,7 @@ export default function Navbar() {
                   onClick={() => signOut({ callbackUrl: "/" })}
                   title="Sign out"
                   aria-label="Sign out"
-                  className="rounded-full p-2 text-[#6b756c] transition hover:bg-rose-50 hover:text-rose-700"
+                  className="rounded-full p-2 text-[#5b6875] transition hover:bg-rose-50 hover:text-rose-700"
                 >
                   <LogOut size={16} />
                 </button>
@@ -147,13 +153,13 @@ export default function Navbar() {
               <>
                 <Link
                   href="/login"
-                  className="rounded-full px-3 py-2 text-xs font-semibold text-[#3f4a42] transition hover:bg-[#14201a]/5"
+                  className="rounded-full px-3 py-2 text-xs font-semibold text-[#3e4a56] transition hover:bg-[#101820]/5"
                 >
                   Sign in
                 </Link>
                 <Link
                   href="/register"
-                  className="inline-flex items-center gap-1.5 rounded-full bg-[#14201a] px-4 py-2 text-xs font-bold text-white transition hover:bg-[#24382c]"
+                  className="btn-shine inline-flex items-center gap-1.5 rounded-full bg-[#101820] px-4 py-2 text-xs font-bold text-white transition hover:bg-[#1f2937]"
                 >
                   <Sparkles size={14} />
                   Join Sathi
@@ -168,7 +174,7 @@ export default function Navbar() {
             onClick={() => setMenuOpen((open) => !open)}
             aria-label={menuOpen ? "Close menu" : "Open menu"}
             aria-expanded={menuOpen}
-            className="rounded-xl p-2 text-[#14201a] transition hover:bg-[#14201a]/5 md:hidden"
+            className="rounded-xl p-2 text-[#101820] transition hover:bg-[#101820]/5 md:hidden"
           >
             {menuOpen ? <X size={22} /> : <Menu size={22} />}
           </button>
@@ -176,14 +182,14 @@ export default function Navbar() {
 
         {/* Mobile menu */}
         {menuOpen && (
-          <div className="space-y-1 border-t border-[#14201a]/10 bg-[#f6f3ec] py-3 md:hidden">
+          <div className="space-y-1 border-t border-[#101820]/10 bg-[#eef2f6] py-3 md:hidden">
             <form action="/trips" method="get" className="flex items-center gap-2 px-2 pb-2">
-              <Search size={15} className="text-[#6b756c]" />
+              <Search size={15} className="text-[#5b6875]" />
               <input
                 type="search"
                 name="destination"
                 placeholder="Search destinations or trips..."
-                className="w-full bg-transparent text-sm outline-none placeholder:text-[#8a9188]"
+                className="w-full bg-transparent text-sm outline-none placeholder:text-[#6b7785]"
               />
             </form>
             {[
@@ -197,10 +203,20 @@ export default function Navbar() {
                 key={item.href}
                 href={item.href}
                 onClick={() => setMenuOpen(false)}
+                onMouseEnter={() => {
+                  if (item.href === "/my-trips") {
+                    void fetch("/api/my-trips").catch(() => {});
+                  }
+                }}
+                onFocus={() => {
+                  if (item.href === "/my-trips") {
+                    void fetch("/api/my-trips").catch(() => {});
+                  }
+                }}
                 className={`block rounded-xl px-3 py-2.5 text-sm font-semibold transition ${
                   isActive(item.href)
-                    ? "bg-[#14201a] text-white"
-                    : "text-[#1f2b24] hover:bg-[#14201a]/5"
+                    ? "bg-[#101820] text-white"
+                    : "text-[#1f2b33] hover:bg-[#101820]/5"
                 }`}
               >
                 {item.label}
@@ -232,14 +248,14 @@ export default function Navbar() {
                 <Link
                   href="/login"
                   onClick={() => setMenuOpen(false)}
-                  className="rounded-xl bg-white px-4 py-2.5 text-center text-xs font-bold text-[#14201a] shadow-sm"
+                  className="rounded-xl bg-white px-4 py-2.5 text-center text-xs font-bold text-[#101820] shadow-sm"
                 >
                   Sign in
                 </Link>
                 <Link
                   href="/register"
                   onClick={() => setMenuOpen(false)}
-                  className="rounded-xl bg-[#1d4b35] px-4 py-2.5 text-center text-xs font-bold text-white"
+                  className="rounded-xl bg-[#2b6f9e] px-4 py-2.5 text-center text-xs font-bold text-white"
                 >
                   Join Sathi
                 </Link>

@@ -440,7 +440,7 @@ export default function LedgerAndSettlementTab({
                     </span>
                     <ArrowRight size={14} className="text-stone-400" />
                     <span className="font-bold text-stone-900">{t.toName}</span>
-                    <span className="ml-2 font-extrabold text-[#155e39]">
+                    <span className="ml-2 font-extrabold text-[#1d4f86]">
                       ৳{t.amount.toLocaleString()}
                     </span>
                     {paidAlready > 0 && (
@@ -455,7 +455,7 @@ export default function LedgerAndSettlementTab({
                       onClick={() =>
                         handleLogSettlement({ ...t, amount: remaining })
                       }
-                      className="px-3.5 py-1.5 rounded-xl bg-[#155e39] text-white text-xs font-bold hover:bg-[#114a2d]"
+                      className="px-3.5 py-1.5 rounded-xl bg-[#1d4f86] text-white text-xs font-bold hover:bg-[#173d68]"
                     >
                       I paid {t.toName} (৳{remaining.toLocaleString()})
                     </button>
@@ -470,7 +470,7 @@ export default function LedgerAndSettlementTab({
       {/* Log Expense Form */}
       <section className="bg-white rounded-3xl border border-stone-200 p-6">
         <div className="flex items-center gap-2 mb-3">
-          <Receipt size={18} className="text-[#155e39]" />
+          <Receipt size={18} className="text-[#1d4f86]" />
           <h2 className="text-lg font-bold text-stone-900">
             Log an Expense Notice
           </h2>
@@ -559,7 +559,7 @@ export default function LedgerAndSettlementTab({
               <button
                 type="submit"
                 disabled={submittingExpense}
-                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#155e39] text-white text-sm font-bold hover:bg-[#114a2d] disabled:opacity-50"
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#1d4f86] text-white text-sm font-bold hover:bg-[#173d68] disabled:opacity-50"
               >
                 <Plus size={15} />
                 {submittingExpense ? "Logging..." : "Submit Expense Notice"}
@@ -642,7 +642,7 @@ export default function LedgerAndSettlementTab({
                         notice.recipient
                           ? ` paid ${notice.recipient.fullName}`
                           : " paid"}{" "}
-                        <span className="text-[#155e39]">
+                        <span className="text-[#1d4f86]">
                           ৳{notice.amount.toLocaleString()}
                         </span>
                       </p>
@@ -667,7 +667,7 @@ export default function LedgerAndSettlementTab({
                           href={notice.receiptUrl}
                           target="_blank"
                           rel="noreferrer"
-                          className="text-xs font-semibold text-[#155e39] underline mt-0.5 inline-block"
+                          className="text-xs font-semibold text-[#1d4f86] underline mt-0.5 inline-block"
                         >
                           View Receipt
                         </a>
