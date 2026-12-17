@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, useCallback } from "react";
+import { useEffect, useState, useCallback, useRef } from "react";
 import { useRouter } from "next/navigation";
 import { useSession } from "next-auth/react";
 import Link from "next/link";
@@ -90,8 +90,9 @@ export default function TripDetailPage() {
   const router = useRouter();
   const { data: session } = useSession();
   const [trip, setTrip] = useState<TripDetail | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [loadedTripId, setLoadedTripId] = useState<string | null>(null);
   const [error, setError] = useState("");
+  const requestIdRef = useRef(0);
   const [actionMsg, setActionMsg] = useState("");
   const [introMessage, setIntroMessage] = useState("");
   const [cancelReason, setCancelReason] = useState("");
@@ -99,27 +100,38 @@ export default function TripDetailPage() {
   const [activeTab, setActiveTab] = useState<"plan" | "ledger" | "ratings">("plan");
 
   const loadTrip = useCallback(async () => {
+    if (!tripId) return;
     const res = await fetch(`/api/trips/${tripId}?t=${Date.now()}`, { cache: "no-store" });
     const data = await res.json();
     if (!res.ok) {
       setError(data.error || "Unable to load trip");
-      setLoading(false);
       return;
     }
     setTrip(data.trip);
-    setLoading(false);
+    setError("");
+    setLoadedTripId(tripId);
   }, [tripId]);
 
   useEffect(() => {
+    if (!tripId) return;
+    const requestId = ++requestIdRef.current;
     const controller = new AbortController();
     fetch(`/api/trips/${tripId}?t=${Date.now()}`, { signal: controller.signal, cache: "no-store" })
       .then(async (res) => ({ ok: res.ok, data: await res.json() }))
       .then(({ ok, data }) => {
+        if (controller.signal.aborted || requestId !== requestIdRef.current) return;
         if (!ok) setError(data.error || "Unable to load trip");
-        else setTrip(data.trip);
-        setLoading(false);
+        else {
+          setTrip(data.trip);
+          setError("");
+        }
+        setLoadedTripId(tripId);
       })
-      .catch(() => setLoading(false));
+      .catch(() => {
+        if (controller.signal.aborted || requestId !== requestIdRef.current) return;
+        setError("Could not load this trip. Check your connection and try again.");
+        setLoadedTripId(tripId);
+      });
     return () => controller.abort();
   }, [tripId]);
 
@@ -221,21 +233,55 @@ export default function TripDetailPage() {
     router.push("/trips");
   };
 
-  if (loading) {
+  const isBootstrapping = !tripId || loadedTripId !== tripId;
+  if (isBootstrapping) {
     return (
-      <div className="min-h-[70vh] flex items-center justify-center bg-[#fafaf9]">
-        <p className="text-sm text-stone-500">Loading trip workspace...</p>
+      <div className="min-h-[85vh] bg-[#f6f3ec] px-4 py-8">
+        <div className="mx-auto max-w-5xl">
+          <div className="h-9 w-40 animate-pulse rounded-full bg-[#dfe3d8]" />
+          <div className="mt-5 overflow-hidden rounded-[28px] border border-[#1b2a21]/10 bg-white shadow-[0_24px_70px_-45px_rgba(12,24,18,0.45)]">
+            <div className="h-56 animate-pulse bg-[#d9ded2] sm:h-72" />
+            <div className="space-y-4 p-6 sm:p-8">
+              <div className="flex flex-wrap gap-2">
+                <div className="h-6 w-24 animate-pulse rounded-full bg-[#dfe3d8]" />
+                <div className="h-6 w-28 animate-pulse rounded-full bg-[#e8e6dc]" />
+              </div>
+              <div className="h-9 w-3/4 animate-pulse rounded-2xl bg-[#d5d9cd]" />
+              <div className="h-4 w-1/2 animate-pulse rounded-xl bg-[#e5e4d9]" />
+              <div className="grid gap-3 sm:grid-cols-3">
+                <div className="h-20 animate-pulse rounded-2xl bg-[#e9e7dc]" />
+                <div className="h-20 animate-pulse rounded-2xl bg-[#e9e7dc]" />
+                <div className="h-20 animate-pulse rounded-2xl bg-[#e9e7dc]" />
+              </div>
+            </div>
+          </div>
+          <div className="mt-6 grid gap-4 lg:grid-cols-[1.4fr_0.9fr]">
+            <div className="h-64 animate-pulse rounded-[28px] bg-[#e7e5d9]" />
+            <div className="h-64 animate-pulse rounded-[28px] bg-[#dfe2d6]" />
+          </div>
+        </div>
       </div>
     );
   }
 
   if (error || !trip) {
     return (
-      <div className="min-h-[70vh] flex items-center justify-center bg-[#fafaf9] px-4">
-        <div className="bg-white rounded-3xl border border-stone-200 p-8 text-center max-w-md">
-          <p className="text-sm text-rose-700 font-semibold">{error || "Trip not found"}</p>
-          <Link href="/trips" className="inline-block mt-4 text-xs font-bold text-[#155e39] underline">
-            ← Back to Discovery
+      <div className="flex min-h-[75vh] items-center justify-center bg-[#f6f3ec] px-4 py-10">
+        <div className="w-full max-w-md rounded-[28px] border border-[#1b2a21]/10 bg-white p-8 text-center shadow-[0_24px_70px_-45px_rgba(12,24,18,0.45)]">
+          <div className="mx-auto grid h-12 w-12 place-items-center rounded-2xl bg-rose-50 text-rose-700">
+            <Lock size={22} />
+          </div>
+          <h1 className="mt-4 text-xl font-black tracking-tight text-[#14201a]">
+            {error && error.includes("Could not load") ? "Couldn&apos;t load this trip" : "Trip not found"}
+          </h1>
+          <p className="mt-2 text-sm leading-relaxed text-[#5b665d]">
+            {error || "The trip may have been cancelled, archived, or the link may be incorrect."}
+          </p>
+          <Link
+            href="/trips"
+            className="mt-6 inline-flex items-center justify-center rounded-xl bg-[#14201a] px-5 py-2.5 text-xs font-bold text-white transition hover:bg-[#24382c]"
+          >
+            ← Back to discovery
           </Link>
         </div>
       </div>

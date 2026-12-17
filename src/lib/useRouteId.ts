@@ -12,7 +12,7 @@ export function useRouteId(pattern: RegExp): string {
   const pathname = usePathname();
 
   const fromParams = params ? Object.values(params)[0] : undefined;
-  if (fromParams) return fromParams;
+  if (typeof fromParams === "string" && fromParams.length > 0) return fromParams;
 
   return pathname?.match(pattern)?.[1] ?? "";
 }
