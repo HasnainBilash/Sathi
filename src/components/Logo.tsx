@@ -1,47 +1,97 @@
 import Link from "next/link";
 import { cn } from "@/lib/utils";
 
+type LogoProps = {
+  className?: string;
+  href?: string;
+  showTagline?: boolean;
+  variant?: "dark" | "light";
+};
+
+function Mark({ className }: { className?: string }) {
+  return (
+    <svg
+      viewBox="0 0 48 48"
+      className={cn("h-9 w-9", className)}
+      aria-hidden="true"
+      focusable="false"
+    >
+      <defs>
+        <linearGradient id="sathi-mark" x1="8" y1="4" x2="40" y2="44" gradientUnits="userSpaceOnUse">
+          <stop stopColor="#245c3f" />
+          <stop offset="0.55" stopColor="#143524" />
+          <stop offset="1" stopColor="#0b1f16" />
+        </linearGradient>
+        <linearGradient id="sathi-sun" x1="0" y1="0" x2="1" y2="1">
+          <stop stopColor="#f2c14e" />
+          <stop offset="1" stopColor="#d99a35" />
+        </linearGradient>
+      </defs>
+
+      <rect width="48" height="48" rx="15" fill="url(#sathi-mark)" />
+      <rect
+        x="10.5"
+        y="10.5"
+        width="27"
+        height="27"
+        rx="10"
+        fill="none"
+        stroke="#ffffff"
+        strokeOpacity="0.16"
+        strokeWidth="1.2"
+      />
+
+      <path
+        d="M32.2 14.8c-2.8-2.3-7-2.8-10.6-1.5-3.7 1.4-5.9 4.2-5.9 7.6 0 4.6 4.6 6.7 9.1 7.8 4.8 1.2 8.4 2.7 8.4 6.3 0 4-4 6.6-9 6.6-4.5 0-8.4-1.6-12-4.4"
+        fill="none"
+        stroke="#f7f2e6"
+        strokeWidth="5.1"
+        strokeLinecap="round"
+      />
+      <circle cx="34.2" cy="13.2" r="3.1" fill="url(#sathi-sun)" />
+      <path
+        d="M13.5 34.2h21"
+        stroke="#d8f3a1"
+        strokeOpacity="0.55"
+        strokeWidth="1.8"
+        strokeLinecap="round"
+      />
+    </svg>
+  );
+}
+
 export default function Logo({
   className,
   href = "/",
   showTagline = true,
-}: {
-  className?: string;
-  href?: string;
-  showTagline?: boolean;
-}) {
+  variant = "dark",
+}: LogoProps) {
+  const accent = variant === "light" ? "#d8f3a1" : "#1d4b35";
+
   return (
     <Link
       href={href}
       className={cn("group inline-flex items-center gap-2.5", className)}
       aria-label="Sathi — home"
     >
-      <span className="relative grid h-10 w-10 shrink-0 place-items-center rounded-[14px] bg-gradient-to-br from-emerald-800 via-emerald-700 to-emerald-600 shadow-sm ring-1 ring-black/10 transition group-hover:shadow-md">
-        <svg viewBox="0 0 40 40" className="h-6 w-6" aria-hidden="true">
-          <defs>
-            <linearGradient id="sathi-mark" x1="8" y1="4" x2="32" y2="36" gradientUnits="userSpaceOnUse">
-              <stop stopColor="#34d399" />
-              <stop offset="1" stopColor="#052e16" />
-            </linearGradient>
-          </defs>
-          <rect width="40" height="40" rx="12" fill="url(#sathi-mark)" />
-          <path
-            d="M14.4 13.2c0-1.8 1.5-3.1 3.1-3.1s3.1 1.3 3.1 3.1c0 1.9-1.5 2.8-3.1 2.8s-3.1.9-3.1 2.7c0 1.8 1.5 3.1 3.1 3.1s3.1-1.3 3.1-3.1"
-            fill="none"
-            stroke="#F7F3E8"
-            strokeWidth="2.6"
-            strokeLinecap="round"
-          />
-          <circle cx="28.6" cy="11.4" r="1.9" fill="#F2C14E" />
-        </svg>
-      </span>
+      <Mark />
       {showTagline && (
         <span className="leading-none">
-          <span className="block text-lg font-extrabold tracking-tight text-stone-900">
-            সাথী <span className="text-emerald-800">Sathi</span>
+          <span
+            className={cn(
+              "block text-[1.05rem] font-extrabold tracking-[-0.03em] transition group-hover:opacity-90",
+              variant === "light" ? "text-[#f7f2e6]" : "text-[#14201a]"
+            )}
+          >
+            সাথী <span style={{ color: accent }}>Sathi</span>
           </span>
-          <span className="mt-1 block text-[9px] font-semibold uppercase tracking-[0.16em] text-stone-400">
-            Verified Trip Partners
+          <span
+            className={cn(
+              "mt-1 block text-[8.5px] font-semibold uppercase tracking-[0.17em]",
+              variant === "light" ? "text-[#f7f2e6]/60" : "text-[#6b756c]"
+            )}
+          >
+            Group travel, settled.
           </span>
         </span>
       )}
