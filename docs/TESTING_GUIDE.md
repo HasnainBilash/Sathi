@@ -209,6 +209,7 @@ Expected: `200` for `GET /api/trips`, and `401` for all other lines.
 - `npm run lint` — 0 errors (three existing `<img>` warnings; these are acceptable for remote Unsplash/avatar imagery).
 - `npm run build` — production build succeeds: 27/27 static pages plus all dynamic API routes.
 - `/api/trips` feed cache: first cold request may take several seconds on the managed PostgreSQL; a repeat request within 15s should return from the in-process cache in milliseconds. Record the cold-start cost separately from the regression result.
+- `/api/my-trips` and `/api/trips/[id]`: warm repeat requests use the 15-second per-user/per-viewer cache; after a trip transition, join accept/reject, cancellation, or edit, the next request must bypass the cache and reflect the change. Record cold-DB first-request cost separately.
 
 ### Manual Planner Pass
 1. Sign in as a verified host (e.g., `sadia@sathi.travel` / `sathi123`) and open `/trips/new`.
@@ -222,3 +223,4 @@ Expected: `200` for `GET /api/trips`, and `401` for all other lines.
 9. On a valid trip page, let the first API request run slowly (cold DB/network throttling) and confirm the skeleton stays visible with no “Trip not found”; after it resolves, confirm the title, host, dates, line items, and totals. A genuinely missing UUID should show “Trip not found” only after the failed request resolves.
 10. Check `/trips` destination search (e.g., `Sajek` → 1 result), a group filter, and **Clear filters** → 3 results. Confirm cards include imagery, status/group pills, host avatar, per-person price, and spots left.
 11. Sign in as an unverified user and confirm `/trips` shows the preview banner and `/trips/new` blocks with the KYC gate.
+12. Sign in as Tanvir (`tanvir@sathi.travel` / `sathi123`) and open `/my-trips`: confirm **Hosted 3** and **Joined 1**, with no “Unable to load your trips” error. Accept/reject or cancel a join request, return to `/my-trips`, and confirm the counts/list update immediately through cache invalidation — not after the 15-second TTL.

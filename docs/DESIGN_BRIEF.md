@@ -58,26 +58,33 @@ No charts, graphs, or trendlines. Render a clean 2-column stat card + 1 sentence
 
 ## 6. Visual Refresh (2026-12-17, Dribbble-informed)
 
-The 2026-12-17 pass moves the product from a generic stone/emerald admin look to a calmer, editorial travel brand. Reference patterns came from Dribbble travel-booking concepts: soft rounded cards, glass-like navigation, generous whitespace, a serif display headline over a clean grotesque UI, and a calm earthy palette with one confident accent. No assets or layouts were copied.
+The 2026-12-17 pass moves the product from a generic stone/emerald admin look to a calm silver-and-sky editorial travel brand. Reference patterns came from Dribbble travel-booking concepts: soft rounded cards, glass-like navigation, generous whitespace, a serif display headline over a clean grotesque UI, and a restrained two-tone palette with one confident sky accent. No assets or layouts were copied.
 
 ### 6.1 Design Tokens
-- **Canvas:** warm cream `#f6f3ec`; cards `#fffdf8` at 90% opacity with a 1px `#14201a` / 10% border.
-- **Ink:** `#14201a` for headings/body; `#4d5a50` for secondary copy.
-- **Brand:** moss `#1d4b35`, deep moss `#0d2419`, lime `#d8f3a1`, sand `#e9ddc6`, sea `#1f6f7d`, clay `#c86a4a`.
-- **Tailwind overrides:** `stone` and `emerald` (and `teal`) are re-pointed to warm neutrals and moss/sea tones so every existing screen inherits the new system without a page-by-page rewrite.
+- **Canvas:** cool silver `#e8edf1` with a 22px dot grid at 7.5% ink and a 180deg silver gradient (`#f5f8fa → #e9eef2 → #e4e9ee`); fixed attachment.
+- **Cards:** paper gradient `#ffffff → #f8fafc`, 1px `rgba(16,24,32,0.12)` border, top-lit inset highlight, and layered shadow (`inset 0 1px 0 rgba(255,255,255,.9)`, `0 1px 2px rgba(16,24,32,.04)`, `0 24px 60px -38px rgba(16,24,32,.35)`).
+- **Ink:** `#101820` for headings/body; `#53616e` for secondary copy.
+- **Brand:** sky `#2b6f9e`, deep sky `#173d68`, ice `#cfe0ea`, silver slate `#dbe3ea`, steel `#7d97a8`, sea `#2f7f9f`.
+- **Tailwind overrides:** `stone` is a cool neutral ramp; `emerald`, `teal`, and their 950 steps are re-pointed to sky/blue so no legacy green surfaces survive. `bg-emerald-950` etc. resolve to navy-blue.
 - **Type:** `Geist` for UI/data; `Instrument Serif` for `h1`/display moments. Desktop `h1` is 48–52px with a 1.02–1.08 line height; eyebrows are 10px bold, 0.16–0.18em tracking; labels are 11px.
-- **Shape/rhythm:** 24–32px card radii, 16–24px control radii, 24–48px section gaps, 1px hairline borders, and soft layered shadows (`0_24px_70px_-45px_rgba(12,24,18,0.45)`). Sticky nav/footer use glass/backdrop blur.
+- **Shape/rhythm:** 24–32px card radii, 16–24px control radii, 24–48px section gaps, hairline borders, and soft layered shadows. Sticky nav/footer use glass/backdrop blur.
 
 ### 6.2 Components & Pages
-- **Logo/favicon:** gradient moss badge with a bold cream `S`, saffron sun, and a lime horizon rule; wordmark `সাথী Sathi` with the tagline “Group travel, settled.” Favicon uses the same mark at 64×64.
+- **Logo/favicon:** gradient sky badge (`#2b6f9e → #1f5880 → #173d68`), pale sun (`#bfe0f0 → #7fb8d8`), white `S`, and a silver horizon rule (`#cfe0ea`); wordmark `সাথী Sathi` with the tagline “Group travel, settled.” Favicon uses the same mark at 64×64.
 - **Navbar:** 72px glass bar, real destination search, active-link pill, Post a trip CTA, KYC/status pill, avatar menu, and a mobile drawer with the same actions.
-- **Footer:** deep-moss panel with a light logo, two-column links, trip/account CTAs, and a compliance line.
-- **Discovery (`/trips`):** dark editorial hero with four trust stat tiles, image-led trip cards (status/group pills, host avatar, per-person price, spots left), loading/empty/error states, and working destination/group/rating/budget/date filters.
-- **Post a trip (`/trips/new`):** three-step wizard (Basics → Plan & costs → Review) with a sticky live-budget card. Add/remove line items, category/day/price/confidence/range/flag controls, AI draft generation with credit meter, autosave to `localStorage` and restore, clamped day numbers, validation, and explicit Save draft vs Publish actions.
-- **Trip detail (`/trips/[id]`):** clears stale error state when a refetch succeeds so a transient 404 cannot leave a permanent “Trip not found” screen. Draft trips remain host-only.
-- **Workspaces:** `/my-trips` and `/profile` keep their functional content and inherit the new palette/type.
+- **Footer:** deep-navy panel with a light logo, two-column links, trip/account CTAs, and a compliance line.
+- **Discovery (`/trips`):** dark editorial hero with two slowly drifting orbs, four trust stat tiles, image-led paper trip cards (status/group pills, host avatar, per-person price, spots left), a paper filter bar, and loading/empty/error states. Working destination/group/rating/budget/date filters.
+- **Post a trip (`/trips/new`):** three-step wizard (Basics → Plan & costs → Review) with a paper form card and a sticky dark live-budget card. Add/remove line items, category/day/price/confidence/range/flag controls, AI draft generation with credit meter, autosave to `localStorage` and restore, clamped day numbers, validation, and explicit Save draft vs Publish actions.
+- **Trip detail (`/trips/[id]`):** paper header/action/line-item/pending-request cards; skeleton until the fetch resolves and “Trip not found” only after a failed request, so a transient 404 or cold-DB latency cannot flash a not-found screen. Draft trips remain host-only.
+- **Workspaces:** `/my-trips` and `/profile` keep their functional content and use paper cards, tinted stat tiles, and the same silver/sky palette.
 
-### 6.3 Guardrails
+### 6.3 Motion, Loading & Freshness
+- **Small 3D:** `.tilt-card` gives a 2–3° rotate + 4px lift on hover (350ms); `.brand-tilt` tilts the logo; `.btn-shine` adds a 180ms lift/press and a 650ms sheen sweep; `.float-orb` drifts for 14–18s. All motion is restrained and disabled under `prefers-reduced-motion`.
+- **Loading:** trip detail keeps a skeleton while its request is in flight and only shows “Trip not found” after failure; `/my-trips` and `/profile` use skeletons with a retry path.
+- **Freshness:** `/api/trips` has a 15-second feed cache keyed by visibility/filters; `/api/my-trips` has a 15-second per-user cache; `/api/trips/[id]` has a per-viewer detail cache. Trip transitions, join accept/reject, cancellations, and edits invalidate `trip-detail:` and `my-trips:` so workspaces do not serve stale data for the full TTL.
+- **Tanvir:** he is a verified host with 3 hosted trips and 1 joined trip, not an empty user. `/my-trips` should load all four; the empty state is reserved for users with no trips. A transient API failure shows the skeleton/retry rather than a false not-found.
+
+### 6.4 Guardrails
 - Never present an estimate as a final charge; label live sums as estimates.
 - Keep all financial math server-authoritative; the planner’s live total is a preview only.
 - Preserve the browse-only gate for unverified users and the host-only draft visibility rule.
