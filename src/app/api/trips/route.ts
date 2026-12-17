@@ -5,6 +5,14 @@ import { requireVerifiedUser } from "@/lib/auth/guards";
 import { canCreateActiveTrip, getTierLimits } from "@/lib/tiers";
 import type { LineItemCategory } from "@prisma/client";
 
+// A short-lived feed cache keeps repeat browsing fast without serving stale
+// pricing for long. The key includes auth visibility so preview/truncated host
+// names can never leak between audiences.
+type TripsFeedCache = { key: string; data: unknown; expires: number };
+// Store on globalThis so dev module reloads don't drop the warm feed.
+const globalForTrips = globalThis as unknown as { tripsFeedCache?: TripsFeedCache };
+let tripsFeedCache = globalForTrips.tripsFeedCache ?? null;
+
 // GET /api/trips — browse published/forming trips (unverified users get browse-only summary)
 export async function GET(req: NextRequest) {
   try {
@@ -19,6 +27,22 @@ export async function GET(req: NextRequest) {
     const minBudget = searchParams.get("minBudget");
     const maxBudget = searchParams.get("maxBudget");
     const minHostRating = searchParams.get("minHostRating");
+
+    const cacheKey = JSON.stringify({
+      isVerified,
+      destination,
+      gender,
+      startDate,
+      endDate,
+      minBudget,
+      maxBudget,
+      minHostRating,
+    });
+    if (tripsFeedCache && tripsFeedCache.expires > Date.now() && tripsFeedCache.key === cacheKey) {
+      return NextResponse.json(tripsFeedCache.data, {
+        headers: { "Cache-Control": "public, s-maxage=15, stale-while-revalidate=30" },
+      });
+    }
 
     const trips = await prisma.trip.findMany({
       where: {
@@ -111,7 +135,12 @@ export async function GET(req: NextRequest) {
         return true;
       });
 
-    return NextResponse.json({ trips: payload, isVerified });
+    const body = { trips: payload, isVerified };
+    tripsFeedCache = { key: cacheKey, data: body, expires: Date.now() + 15_000 };
+    globalForTrips.tripsFeedCache = tripsFeedCache;
+    return NextResponse.json(body, {
+      headers: { "Cache-Control": "public, s-maxage=15, stale-while-revalidate=30" },
+    });
   } catch (error) {
     console.error("Error fetching trips:", error);
     return NextResponse.json(

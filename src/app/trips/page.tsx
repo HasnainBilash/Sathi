@@ -9,11 +9,11 @@ import {
   Calendar,
   Users,
   Lock,
-  PlusCircle,
   SearchX,
   Sparkles,
   Star,
   ArrowRight,
+  BadgeCheck,
 } from "lucide-react";
 import UserAvatar from "@/components/UserAvatar";
 import { formatCurrency, formatDate } from "@/lib/utils";
@@ -46,9 +46,34 @@ const GENDER_LABELS: Record<string, string> = {
 };
 
 const STATUS_STYLES: Record<string, string> = {
-  published: "bg-blue-50 text-blue-800 border-blue-200",
-  forming: "bg-amber-50 text-amber-900 border-amber-200",
+  published: "bg-white/90 text-sky-900 border-sky-200/80",
+  forming: "bg-amber-100/95 text-amber-950 border-amber-200/80",
 };
+
+const TRIP_IMAGES: Record<string, string> = {
+  sajek:
+    "https://images.unsplash.com/photo-1588668214407-6ea9a6d8c272?auto=format&fit=crop&w=1200&q=80",
+  "cox's bazar":
+    "https://images.unsplash.com/photo-1596422846543-75c6fc197f07?auto=format&fit=crop&w=1200&q=80",
+  srimangal:
+    "https://images.unsplash.com/photo-1544735716-392fe2489ffa?auto=format&fit=crop&w=1200&q=80",
+  bandarban:
+    "https://images.unsplash.com/photo-1506744038136-46273834b3fb?auto=format&fit=crop&w=1200&q=80",
+  kuakata:
+    "https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=1200&q=80",
+  "saint martin":
+    "https://images.unsplash.com/photo-1584132967334-10e028bd69f7?auto=format&fit=crop&w=1200&q=80",
+};
+
+function tripImage(trip: TripSummary): string {
+  const text = (
+    Array.isArray(trip.destination) ? trip.destination.join(" ") : trip.destination
+  ).toLowerCase();
+  for (const [key, value] of Object.entries(TRIP_IMAGES)) {
+    if (text.includes(key)) return value;
+  }
+  return "https://images.unsplash.com/photo-1501785888041-af3ef285b470?auto=format&fit=crop&w=1200&q=80";
+}
 
 function destinationLabel(destination: string[] | string) {
   return Array.isArray(destination) ? destination.join(" → ") : String(destination);
@@ -148,44 +173,61 @@ export default function TripsDiscoveryPage() {
           </div>
         )}
 
-        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
-          <div>
-            <div className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-emerald-800 mb-2">
-              <Sparkles size={13} />
-              Trip board
+        <section className="relative overflow-hidden rounded-[32px] bg-[#14201a] px-5 py-8 text-white sm:px-10 sm:py-12">
+          <div className="absolute -right-20 -top-24 h-72 w-72 rounded-full bg-[#d8f3a1]/20 blur-3xl" />
+          <div className="absolute -bottom-28 left-1/3 h-64 w-64 rounded-full bg-[#1f6f7d]/30 blur-3xl" />
+          <div className="relative grid gap-8 lg:grid-cols-[1.2fr_0.8fr] lg:items-center">
+            <div>
+              <div className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/10 px-3 py-1 text-[10px] font-bold uppercase tracking-[0.16em] text-white/80">
+                <Sparkles size={13} />
+                Trip board
+              </div>
+              <h1 className="mt-3 text-3xl font-black tracking-tight sm:text-5xl">
+                Find your people. Split the cost.
+              </h1>
+              <p className="mt-3 max-w-xl text-sm leading-relaxed text-white/65 sm:text-base">
+                Browse published trips with ID-reviewed hosts, compare transparent
+                per-person estimates, and request to join the one that fits.
+              </p>
+              <div className="mt-5 flex flex-wrap gap-2">
+                <Link
+                  href={ctaHref}
+                  className="inline-flex items-center justify-center gap-2 rounded-full bg-[#d8f3a1] px-5 py-2.5 text-xs font-black text-[#0d2419] transition hover:bg-[#c8e88f]"
+                >
+                  {ctaLabel}
+                  <ArrowRight size={14} />
+                </Link>
+                <Link
+                  href="/trips"
+                  className="inline-flex items-center justify-center gap-2 rounded-full border border-white/20 px-4 py-2.5 text-xs font-bold text-white transition hover:bg-white/10"
+                >
+                  Browse all trips
+                </Link>
+              </div>
             </div>
-            <h1 className="text-2xl sm:text-3xl font-black tracking-tight text-stone-900">
-              Find your people. Split the cost.
-            </h1>
-            <p className="text-sm text-stone-600 mt-1 max-w-2xl">
-              Browse published trips with ID-reviewed hosts, compare transparent per-person
-              estimates, and request to join the one that fits.
-            </p>
-          </div>
 
-          {isVerified ? (
-            <Link
-              href="/trips/new"
-              className="inline-flex items-center justify-center gap-2 rounded-xl bg-emerald-700 px-5 py-2.5 text-sm font-bold text-white transition hover:bg-emerald-800 shadow-sm"
-            >
-              <PlusCircle size={16} />
-              Post a trip
-            </Link>
-          ) : (
-            <Link
-              href={ctaHref}
-              className="inline-flex items-center justify-center gap-2 rounded-xl bg-stone-900 px-5 py-2.5 text-sm font-bold text-white transition hover:bg-stone-800 shadow-sm"
-            >
-              <Lock size={15} />
-              {ctaLabel}
-            </Link>
-          )}
-        </div>
+            <div className="grid grid-cols-2 gap-2">
+              {[
+                { value: "ID-reviewed", label: "Hosts before booking" },
+                { value: "Line items", label: "Every Taka accounted for" },
+                { value: "Host-approved", label: "Joins before the roster locks" },
+                { value: "Clear math", label: "Odd Takas are shown" },
+              ].map((stat) => (
+                <div key={stat.label} className="rounded-2xl border border-white/10 bg-white/5 p-3">
+                  <p className="text-sm font-black text-white">{stat.value}</p>
+                  <p className="mt-0.5 text-[10px] leading-relaxed text-white/50">
+                    {stat.label}
+                  </p>
+                </div>
+              ))}
+            </div>
+          </div>
+        </section>
 
         {/* Filters */}
         <form
           onSubmit={(e) => e.preventDefault()}
-          className="rounded-3xl border border-stone-200 bg-white p-4 shadow-xs"
+          className="rounded-[24px] border border-[#14201a]/10 bg-white/95 p-4 shadow-[0_18px_50px_-35px_rgba(12,24,18,0.45)] backdrop-blur"
         >
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
             <label className="block lg:col-span-2">
@@ -345,96 +387,114 @@ export default function TripsDiscoveryPage() {
               {trips.map((trip) => {
                 const rating = trip.host.avgRating;
                 return (
-                  <article
-                    key={trip.id}
-                    className="group flex flex-col rounded-3xl border border-stone-200 bg-white p-5 shadow-xs transition hover:border-stone-300 hover:shadow-sm"
-                  >
-                    <div className="flex items-center justify-between gap-2">
-                      <span
-                        className={`rounded-full border px-2.5 py-1 text-[10px] font-bold uppercase tracking-wide ${
-                          STATUS_STYLES[trip.status] ?? STATUS_STYLES.published
-                        }`}
-                      >
-                        {trip.status.replace("_", " ")}
-                      </span>
-                      <span className="rounded-full bg-stone-100 px-2.5 py-1 text-[10px] font-bold text-stone-700">
-                        {GENDER_LABELS[trip.genderPreference] ?? trip.genderPreference}
-                      </span>
-                    </div>
-
-                    <h2 className="mt-3 text-base font-bold leading-snug text-stone-900">
-                      {trip.title}
-                    </h2>
-
-                    <div className="mt-2 space-y-1 text-xs text-stone-600">
-                      <p className="flex items-center gap-1.5">
-                        <MapPin size={14} className="text-emerald-700" />
-                        {destinationLabel(trip.destination)}
-                      </p>
-                      <p className="flex items-center gap-1.5">
-                        <Calendar size={14} className="text-stone-400" />
-                        {formatDate(trip.startDate)} – {formatDate(trip.endDate)}
-                      </p>
-                      <p className="flex items-center gap-1.5">
-                        <Users size={14} className="text-stone-400" />
-                        {trip.memberCount} / {trip.maxMembers ?? "—"} members
-                        <span className="text-stone-300">·</span>
-                        {trip.spotsLeft} spot{trip.spotsLeft === 1 ? "" : "s"} left
-                      </p>
-                    </div>
-
-                    <div className="mt-4 flex items-center justify-between gap-3 border-t border-stone-100 pt-4">
-                      <div className="flex min-w-0 items-center gap-2">
-                        <UserAvatar
-                          name={trip.host.fullName}
-                          isVerified={trip.host.kycStatus === "verified"}
-                          size="sm"
-                          showBadge={false}
-                        />
-                        <div className="min-w-0">
-                          <div className="flex items-center gap-1.5">
-                            <span className="truncate text-xs font-bold text-stone-900">
-                              {trip.host.fullName}
-                            </span>
-                            {trip.host.kycStatus === "verified" && (
-                              <ShieldCheck
-                                size={13}
-                                className="shrink-0 text-emerald-700"
-                                aria-label="Identity document reviewed"
-                              />
-                            )}
-                          </div>
-                          <p className="flex items-center gap-1 text-[11px] text-stone-500">
-                            {rating > 0 && (
-                              <>
-                                <Star size={12} className="fill-amber-400 text-amber-400" />
-                                {rating.toFixed(1)}
-                                <span className="text-stone-400">·</span>
-                              </>
-                            )}
-                            {trip.host.tripsCompleted} trips
-                          </p>
+                  <article key={trip.id} className="group flex flex-col overflow-hidden rounded-[24px] border border-[#14201a]/10 bg-white shadow-[0_18px_50px_-35px_rgba(12,24,18,0.45)] transition hover:-translate-y-0.5 hover:border-[#14201a]/20 hover:shadow-[0_28px_70px_-35px_rgba(12,24,18,0.5)]">
+                    <div className="relative h-36 overflow-hidden sm:h-40">
+                      <img
+                        src={tripImage(trip)}
+                        alt={trip.title}
+                        loading="lazy"
+                        className="h-full w-full object-cover transition duration-500 group-hover:scale-105"
+                      />
+                      <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/10 to-transparent" />
+                      <div className="absolute left-3 top-3 flex flex-wrap gap-1.5">
+                        <span
+                          className={`rounded-full border px-2.5 py-1 text-[10px] font-bold uppercase tracking-wide backdrop-blur ${
+                            STATUS_STYLES[trip.status] ?? STATUS_STYLES.published
+                          }`}
+                        >
+                          {trip.status.replace("_", " ")}
+                        </span>
+                        <span className="rounded-full border border-white/70 bg-white/80 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wide text-ink backdrop-blur">
+                          {GENDER_LABELS[trip.genderPreference] ?? trip.genderPreference}
+                        </span>
+                      </div>
+                      <div className="absolute bottom-3 left-3 right-3 text-white">
+                        <div className="flex items-start justify-between gap-2">
+                          <h2 className="text-base font-black leading-tight">
+                            {trip.title}
+                          </h2>
+                          {trip.host.kycStatus === "verified" && (
+                            <BadgeCheck
+                              size={17}
+                              className="mt-0.5 shrink-0 text-[#d8f3a1]"
+                              aria-label="Identity document reviewed"
+                            />
+                          )}
                         </div>
                       </div>
-                      <div className="text-right">
-                        <span className="text-sm font-black text-stone-900">
-                          {formatCurrency(trip.estimatedPerPerson)}
-                        </span>
-                        <span className="block text-[10px] text-stone-500">/person</span>
-                      </div>
                     </div>
 
-                    <Link
-                      href={`/trips/${trip.id}`}
-                      className={`mt-4 flex w-full items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-xs font-bold transition ${
-                        isVerified
-                          ? "bg-emerald-700 text-white hover:bg-emerald-800"
-                          : "bg-stone-100 text-stone-700 hover:bg-stone-200"
-                      }`}
-                    >
-                      {isVerified ? "View trip & request to join" : "Verify to view"}
-                      <ArrowRight size={14} />
-                    </Link>
+                    <div className="flex flex-1 flex-col p-4">
+                      <div className="space-y-1 text-xs text-ink-soft">
+                        <p className="flex items-center gap-1.5">
+                          <MapPin size={14} className="text-emerald-700" />
+                          {destinationLabel(trip.destination)}
+                        </p>
+                        <p className="flex items-center gap-1.5">
+                          <Calendar size={14} className="text-stone-400" />
+                          {formatDate(trip.startDate)} – {formatDate(trip.endDate)}
+                        </p>
+                        <p className="flex items-center gap-1.5">
+                          <Users size={14} className="text-stone-400" />
+                          {trip.memberCount} / {trip.maxMembers ?? "—"} members
+                          <span className="text-stone-300">·</span>
+                          {trip.spotsLeft} spot{trip.spotsLeft === 1 ? "" : "s"} left
+                        </p>
+                      </div>
+
+                      <div className="mt-3 flex items-center justify-between gap-3 rounded-2xl bg-cream/70 p-2.5">
+                        <div className="flex min-w-0 items-center gap-2">
+                          <UserAvatar
+                            name={trip.host.fullName}
+                            isVerified={trip.host.kycStatus === "verified"}
+                            size="sm"
+                            showBadge={false}
+                          />
+                          <div className="min-w-0">
+                            <div className="flex items-center gap-1.5">
+                              <span className="truncate text-xs font-bold text-ink">
+                                {trip.host.fullName}
+                              </span>
+                              {trip.host.kycStatus === "verified" && (
+                                <ShieldCheck
+                                  size={13}
+                                  className="shrink-0 text-emerald-700"
+                                  aria-label="Identity document reviewed"
+                                />
+                              )}
+                            </div>
+                            <p className="flex items-center gap-1 text-[11px] text-ink-soft">
+                              {rating > 0 && (
+                                <>
+                                  <Star size={12} className="fill-amber-400 text-amber-400" />
+                                  {rating.toFixed(1)}
+                                  <span className="text-stone-400">·</span>
+                                </>
+                              )}
+                              {trip.host.tripsCompleted} trips
+                            </p>
+                          </div>
+                        </div>
+                        <div className="text-right">
+                          <span className="text-sm font-black text-ink">
+                            {formatCurrency(trip.estimatedPerPerson)}
+                          </span>
+                          <span className="block text-[10px] text-ink-soft">/person</span>
+                        </div>
+                      </div>
+
+                      <Link
+                        href={`/trips/${trip.id}`}
+                        className={`mt-3 flex w-full items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-xs font-bold transition ${
+                          isVerified
+                            ? "bg-[#14201a] text-white hover:bg-[#24382c]"
+                            : "bg-stone-100 text-stone-700 hover:bg-stone-200"
+                        }`}
+                      >
+                        {isVerified ? "View trip & request to join" : "Verify to view"}
+                        <ArrowRight size={14} />
+                      </Link>
+                    </div>
                   </article>
                 );
               })}
