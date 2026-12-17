@@ -3,15 +3,13 @@ import { prisma } from "@/lib/prisma";
 import { auth } from "@/lib/auth";
 import { requireVerifiedUser } from "@/lib/auth/guards";
 import { canCreateActiveTrip, getTierLimits } from "@/lib/tiers";
+import { getCached, setCached } from "@/lib/route-cache";
 import type { LineItemCategory } from "@prisma/client";
 
 // A short-lived feed cache keeps repeat browsing fast without serving stale
 // pricing for long. The key includes auth visibility so preview/truncated host
-// names can never leak between audiences.
-type TripsFeedCache = { key: string; data: unknown; expires: number };
-// Store on globalThis so dev module reloads don't drop the warm feed.
-const globalForTrips = globalThis as unknown as { tripsFeedCache?: TripsFeedCache };
-let tripsFeedCache = globalForTrips.tripsFeedCache ?? null;
+// names can never leak between audiences. Entries are per filter, not a single
+// global slot, so switching filters does not evict the current view.
 
 // GET /api/trips — browse published/forming trips (unverified users get browse-only summary)
 export async function GET(req: NextRequest) {
@@ -38,9 +36,10 @@ export async function GET(req: NextRequest) {
       maxBudget,
       minHostRating,
     });
-    if (tripsFeedCache && tripsFeedCache.expires > Date.now() && tripsFeedCache.key === cacheKey) {
-      return NextResponse.json(tripsFeedCache.data, {
-        headers: { "Cache-Control": "public, s-maxage=15, stale-while-revalidate=30" },
+    const cached = getCached<{ trips: unknown[]; isVerified: boolean }>(cacheKey);
+    if (cached) {
+      return NextResponse.json(cached, {
+        headers: { "Cache-Control": "private, no-store" },
       });
     }
 
@@ -136,10 +135,9 @@ export async function GET(req: NextRequest) {
       });
 
     const body = { trips: payload, isVerified };
-    tripsFeedCache = { key: cacheKey, data: body, expires: Date.now() + 15_000 };
-    globalForTrips.tripsFeedCache = tripsFeedCache;
+    setCached(cacheKey, 15_000, body);
     return NextResponse.json(body, {
-      headers: { "Cache-Control": "public, s-maxage=15, stale-while-revalidate=30" },
+      headers: { "Cache-Control": "private, no-store" },
     });
   } catch (error) {
     console.error("Error fetching trips:", error);

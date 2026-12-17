@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireVerifiedUser } from "@/lib/auth/guards";
+import { invalidateCache } from "@/lib/route-cache";
 import {
   validateTripTransition,
   type TripAction,
@@ -143,6 +144,9 @@ export async function POST(
         },
       };
     });
+
+    invalidateCache("trip-detail:");
+    invalidateCache("my-trips:");
 
     return NextResponse.json(result.body, { status: result.status });
   } catch (err) {

@@ -2,15 +2,31 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { auth } from "@/lib/auth";
 import { requireVerifiedUser } from "@/lib/auth/guards";
+import { getCached, invalidateCache, setCached } from "@/lib/route-cache";
 
 export async function GET(
-  _req: NextRequest,
+  req: NextRequest,
   context: { params: Promise<{ id: string }> }
 ) {
   const session = await auth();
   const viewerId = session?.user?.id ?? null;
   const isVerified = session?.user?.kycStatus === "verified";
   const { id } = await context.params;
+
+  // Cache per viewer: draft/locked visibility and member-only rosters depend on
+  // the caller. `fresh=1` is used after mutations so the workspace never reads
+  // a stale version of a trip it just changed.
+  const cacheKey = `trip-detail:${viewerId ?? "anon"}:${id}`;
+  const fresh = req.nextUrl.searchParams.has("fresh");
+  if (!fresh) {
+    const cached = getCached<unknown>(cacheKey);
+    if (cached) {
+      return NextResponse.json(
+        { trip: cached },
+        { headers: { "Cache-Control": "private, no-store" } }
+      );
+    }
+  }
 
   const trip = await prisma.trip.findUnique({
     where: { id },
@@ -120,9 +136,8 @@ export async function GET(
     });
   }
 
-  return NextResponse.json({
-    trip: {
-      id: trip.id,
+  const payload = {
+    id: trip.id,
       title: trip.title,
       destination: trip.destination,
       startDate: trip.startDate,
@@ -174,8 +189,13 @@ export async function GET(
       isMember,
       isHost,
       previewOnly: !isVerified,
-    },
-  });
+  };
+
+  if (!fresh) setCached(cacheKey, 10_000, payload);
+  return NextResponse.json(
+    { trip: payload },
+    { headers: { "Cache-Control": "private, no-store" } }
+  );
 }
 
 export async function PATCH(
@@ -212,6 +232,9 @@ export async function PATCH(
       ...(body.joinDeadline ? { joinDeadline: new Date(body.joinDeadline) } : {}),
     },
   });
+
+  invalidateCache("trip-detail:");
+  invalidateCache("my-trips:");
 
   return NextResponse.json({ trip: updated });
 }

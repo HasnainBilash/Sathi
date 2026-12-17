@@ -1,15 +1,31 @@
-import { NextResponse } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
 import { requireSessionUser } from "@/lib/auth/guards";
 import { prisma } from "@/lib/prisma";
+import { getCached, setCached } from "@/lib/route-cache";
 
 function perPerson(total: number, maxMembers: number | null, memberCount: number) {
   const capacity = Math.max(maxMembers ?? 0, memberCount, 1);
   return Math.round(total / capacity);
 }
 
-export async function GET() {
+export async function GET(req: NextRequest) {
   const { error, user } = await requireSessionUser();
   if (error || !user) return error!;
+
+  const cacheKey = `my-trips:${user.id}`;
+  const fresh = req.nextUrl.searchParams.has("fresh");
+  if (!fresh) {
+    const cached = getCached<{
+      hostedTrips: unknown[];
+      joinedTrips: unknown[];
+      sentRequests: unknown[];
+    }>(cacheKey);
+    if (cached) {
+      return NextResponse.json(cached, {
+        headers: { "Cache-Control": "private, no-store" },
+      });
+    }
+  }
 
   const [hostedTrips, memberships, sentRequests] = await Promise.all([
     prisma.trip.findMany({
@@ -145,7 +161,7 @@ export async function GET() {
     };
   };
 
-  return NextResponse.json({
+  const body = {
     hostedTrips: hostedTrips.map(enrich),
     joinedTrips: memberships.map((m) => enrich(m.trip)),
     sentRequests: sentRequests.map((req) => ({
@@ -162,5 +178,10 @@ export async function GET() {
         hostName: req.trip.host.fullName,
       },
     })),
+  };
+
+  if (!fresh) setCached(cacheKey, 15_000, body);
+  return NextResponse.json(body, {
+    headers: { "Cache-Control": "private, no-store" },
   });
 }

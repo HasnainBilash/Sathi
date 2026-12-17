@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireVerifiedUser } from "@/lib/auth/guards";
+import { invalidateCache } from "@/lib/route-cache";
 
 export async function PATCH(
   req: NextRequest,
@@ -89,11 +90,55 @@ export async function PATCH(
       return { status: 200, body: { joinRequest: updated } };
     });
 
+    invalidateCache("trip-detail:");
+    invalidateCache("my-trips:");
+
     return NextResponse.json(result.body, { status: result.status });
   } catch (err) {
     console.error("Respond join request error:", err);
     return NextResponse.json(
       { error: "Failed to respond to join request" },
+      { status: 500 }
+    );
+  }
+}
+
+export async function DELETE(
+  _req: NextRequest,
+  context: { params: Promise<{ id: string; reqId: string }> }
+) {
+  try {
+    const { error, user } = await requireVerifiedUser();
+    if (error || !user) return error!;
+
+    const { id: tripId, reqId } = await context.params;
+    const joinReq = await prisma.joinRequest.findUnique({
+      where: { id: reqId },
+    });
+
+    if (!joinReq || joinReq.tripId !== tripId) {
+      return NextResponse.json({ error: "Join request not found" }, { status: 404 });
+    }
+    if (joinReq.userId !== user.id) {
+      return NextResponse.json(
+        { error: "You can only cancel your own join request" },
+        { status: 403 }
+      );
+    }
+    if (joinReq.status !== "pending") {
+      return NextResponse.json(
+        { error: "Only pending join requests can be cancelled" },
+        { status: 409 }
+      );
+    }
+
+    await prisma.joinRequest.delete({ where: { id: reqId } });
+    invalidateCache("my-trips:");
+    return NextResponse.json({ ok: true });
+  } catch (err) {
+    console.error("Cancel join request error:", err);
+    return NextResponse.json(
+      { error: "Failed to cancel join request" },
       { status: 500 }
     );
   }
