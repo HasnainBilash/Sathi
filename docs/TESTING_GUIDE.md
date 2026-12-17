@@ -31,6 +31,8 @@ This guide walks through **automated verification** and **end-to-end manual test
 | Verified Host (`Tanvir Ahmed`, `free` tier) | `tanvir@sathi.travel` | `sathi123` |
 | Verified Traveler (`Nusrat Jahan`, `plus` tier) | `nusrat@sathi.travel` | `sathi123` |
 | Verified Traveler (`Farhana Islam`, `free` tier) | `farhana@sathi.travel` | `sathi123` |
+| Verified Traveler (`Sadia Islam`, `plus` tier) | `sadia@sathi.travel` | `sathi123` |
+| Verified Host (`Ayesha Khan`, `free` tier) | `ayesha@sathi.travel` | `sathi123` |
 | Unverified Traveler (`Rakib Hasan`) | `rakib@sathi.travel` | `sathi123` |
 | Pending KYC (`Karim Uddin`) | `karim@sathi.travel` | `sathi123` |
 | Admin (`Sathi Admin`) | `admin@sathi.travel` | `admin123` |
@@ -57,7 +59,7 @@ npm run build
 
 **Expected results:**
 - `tsc --noEmit`: 0 errors
-- `npm test`: 6 test files passed, 21 tests passed
+- `npm test`: 6 test files passed, 23 tests passed
 - `npm run build`: succeeds cleanly (`27/27` static pages + dynamic API routes)
 
 ---
@@ -68,7 +70,7 @@ npm run build
 npm run dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000). Use separate browser windows/incognito profiles when testing host vs. member vs. admin flows simultaneously.
+Open [http://localhost:3100](http://localhost:3100) (this checkout's dev server; if port 3100 is busy, use the printed Next.js port and update `NEXTAUTH_URL`). Use separate browser windows/incognito profiles when testing host vs. member vs. admin flows simultaneously.
 
 ---
 
@@ -97,9 +99,9 @@ Open [http://localhost:3000](http://localhost:3000). Use separate browser window
 2. **Discovery Filters:**
    - On `/trips`, test destination search, gender preference (`women_only` / `men_only` / `mixed`), budget range, and minimum host rating filters.
 3. **Join Request & Accept (`published → forming`):**
-   - Sign in as `nusrat@sathi.travel` (`sathi123`), open the published trip, and click **Request to Join** with an intro message.
-   - Switch back to host (`tanvir@sathi.travel`). On the trip page, click the requester's name to verify their `/users/[id]` reputation profile loads.
-   - Click **Accept** → confirm the trip transitions to `forming` and Nusrat appears in Active Members.
+   - Sign in as `farhana@sathi.travel` (`sathi123`) and open the seeded **Sajek Valley** trip. Confirm her request shows as pending.
+   - Switch to host `tanvir@sathi.travel` (`sathi123`). On the trip page, click the requester's name to verify their `/users/[id]` reputation profile loads.
+   - Click **Accept** → confirm the trip changes to `forming`, shows `2 / 8 members`, Farhana appears in Active Members, and the pending request list clears without a manual reload (the page refetches with a cache-busted request).
 4. **Member Controls & Manifest:**
    - Test promoting/demoting a member as Moderator, locking the trip (after all members vote — see Phase 3), and opening `/trips/[id]/manifest`.
    - Verify cancelling a `published` trip updates status to `cancelled`.
@@ -109,7 +111,7 @@ Open [http://localhost:3000](http://localhost:3000). Use separate browser window
    - In the **Plan & Costs** tab as host/mod, add a line item (e.g., `Chander Gari` = `10000`).
    - Edit its amount to `10001`. Open **Edit History** and verify v1 is preserved as `superseded`.
 2. **Voting & Deterministic Rounding:**
-   - With 3 members (e.g., 2 voting `share`, 1 voting `individual` with budget `1500`), verify the 2 sharers split `৳10,001` deterministically (`৳5,001` to earliest-joined, `৳5,000` to second).
+   - With 3 members (2 voting `share`, 1 voting `individual` with budget `1500`) on a `৳9,001` item, verify the individual pays `৳1,500` and the sharers split `৳7,501` deterministically (`৳3,751` to earliest-joined, `৳3,750` to second). The item must sum to `৳9,001`; individual budgets must not be double-counted.
 3. **Add Requests & Lock Guard:**
    - As a regular member, submit an **add request** proposing a new item; as host/mod, approve it.
    - Leave one approved item unvoted by a member and try to click **Lock Roster**. Confirm the transition is blocked until every active member votes.
@@ -123,9 +125,10 @@ Open [http://localhost:3000](http://localhost:3000). Use separate browser window
    - As a non-host member, log an expense; have another member click **Dispute** and enter a required reason. Verify an uninvolved host/mod sees **Uphold Payment** / **Reject Payment**.
    - As the **host**, log an expense; have a member dispute it. Confirm it shows **Escalated to Admin** and the host **cannot** self-resolve.
    - Sign in as `admin@sathi.travel`, visit `/admin/disputes`, and resolve it (`Uphold` or `Reject`).
-3. **Zero-Sum Settlement Loop:**
-   - Check the **Balances & Settlement** card: confirm net balances sum to `৳0` and **Minimum Transfers** lists who owes whom.
-   - As a debtor, click **I paid `<name>`**. Switch to the creditor and click **Acknowledge** → confirm the confirmed amount badge appears.
+3. **Settlement & Outstanding Balance:**
+   - Open the seeded **Kuakata** trip as `nusrat@sathi.travel` → `Ledger & Settlement`. Confirm total share = total paid = `৳8,100`, the card says **Balanced**, and the two transfers (`Tanvir → Nusrat ৳2,700`, `Farhana → Nusrat ৳600`) settle the nets.
+   - Open the seeded **Srimangal** trip. Confirm total share `৳15,501`, total paid `৳9,000`, outstanding `৳6,501`, and only confirmed balances in **Minimum Transfers**; the escalated ৳3,500 dispute is intentionally not counted as paid.
+   - As a debtor on a fully settled trip, click **I paid `<name>`**. Switch to the creditor and click **Acknowledge** → confirm the confirmed amount badge appears.
 
 ### Phase 5: Reputation, Blind Ratings, Safety Reports & Cron Jobs
 1. **Blind 7-Day Ratings:**
@@ -139,14 +142,14 @@ Open [http://localhost:3000](http://localhost:3000). Use separate browser window
    Replace `<CRON_SECRET>` with your `.env` value:
    ```bash
    # Unauthorized check (expect 401)
-   curl -i -X POST http://localhost:3000/api/cron/hourly-notices
+   curl -i -X POST http://localhost:3100/api/cron/hourly-notices
 
    # Authorized hourly quorum / expiry check (expect 200 JSON)
-   curl -s -X POST http://localhost:3000/api/cron/hourly-notices \
+   curl -s -X POST http://localhost:3100/api/cron/hourly-notices \
      -H "Authorization: Bearer <CRON_SECRET>"
 
    # Authorized daily maintenance & reconciliation (expect 200 JSON)
-   curl -s -X POST http://localhost:3000/api/cron/daily-maintenance \
+   curl -s -X POST http://localhost:3100/api/cron/daily-maintenance \
      -H "Authorization: Bearer <CRON_SECRET>"
    ```
 
@@ -165,18 +168,33 @@ Open [http://localhost:3000](http://localhost:3000). Use separate browser window
 
 ---
 
+### Presentation Smoke Test (20 minutes)
+
+1. Sign in as `farhana@sathi.travel` → open **Sajek** → confirm pending request.
+2. Sign in as `tanvir@sathi.travel` → open **Sajek** → **Accept** → confirm `FORMING`, `2 / 8`, and the pending list clears without reload.
+3. Sign in as `nusrat@sathi.travel` → open **Cox's Bazar** → `Plan & Costs` → show bus v1/v2 history, Farhana's comment, and the pending add-on request.
+4. Sign in as `nusrat@sathi.travel` → open **Srimangal** → `Ledger & Settlement` → show `৳15,501` share / `৳9,000` paid / `৳6,501` outstanding, the three notices, and the escalated host dispute.
+5. Sign in as `admin@sathi.travel` → `/admin/disputes` → resolve the Srimangal notice; return to the ledger and confirm balances update.
+6. Sign in as `nusrat@sathi.travel` → open **Kuakata** → `Ledger & Settlement` → show `৳8,100` / `৳8,100`, **Balanced**, and two transfers summing to zero.
+7. Sign in as `tanvir@sathi.travel` → open **Bandarban** → `Ratings` → show peer ratings; open `/profile` → reputation, history, and the unresolved-notice Audit View.
+8. Sign in as `sadia@sathi.travel` → open **Saint Martin** → pending request; sign in as `ayesha@sathi.travel` → **Accept** → `FORMING`, `2 / 6`.
+9. Sign in as `rakib@sathi.travel` → browse → try to post/join → confirm the KYC gate. Sign in as `karim@sathi.travel` → as admin approve `/admin/kyc` → Karim can post/join.
+10. As admin, open `/admin/reports` → show the pending payment-notice report and the reviewed Sajek report.
+
+---
+
 ## 5. Quick API Guard Smoke Test
 
-With the server running on port `3000`, verify core guards return expected HTTP status codes:
+With the server running on port `3100` (or your printed dev port), verify core guards return expected HTTP status codes:
 
 ```bash
-curl -s -o /dev/null -w "GET /api/trips -> %{http_code}\n" http://localhost:3000/api/trips
-curl -s -o /dev/null -w "GET /api/admin/disputes (unauth) -> %{http_code}\n" http://localhost:3000/api/admin/disputes
-curl -s -o /dev/null -w "GET /api/admin/reports (unauth) -> %{http_code}\n" http://localhost:3000/api/admin/reports
-curl -s -o /dev/null -w "POST /api/reports (unauth) -> %{http_code}\n" -X POST http://localhost:3000/api/reports -H 'Content-Type: application/json' -d '{}'
-curl -s -o /dev/null -w "POST /api/ai/draft-plan (unauth) -> %{http_code}\n" -X POST http://localhost:3000/api/ai/draft-plan -H 'Content-Type: application/json' -d '{}'
-curl -s -o /dev/null -w "POST /api/cron/hourly-notices (no secret) -> %{http_code}\n" -X POST http://localhost:3000/api/cron/hourly-notices
-curl -s -o /dev/null -w "POST /api/cron/daily-maintenance (no secret) -> %{http_code}\n" -X POST http://localhost:3000/api/cron/daily-maintenance
+curl -s -o /dev/null -w "GET /api/trips -> %{http_code}\n" http://localhost:3100/api/trips
+curl -s -o /dev/null -w "GET /api/admin/disputes (unauth) -> %{http_code}\n" http://localhost:3100/api/admin/disputes
+curl -s -o /dev/null -w "GET /api/admin/reports (unauth) -> %{http_code}\n" http://localhost:3100/api/admin/reports
+curl -s -o /dev/null -w "POST /api/reports (unauth) -> %{http_code}\n" -X POST http://localhost:3100/api/reports -H 'Content-Type: application/json' -d '{}'
+curl -s -o /dev/null -w "POST /api/ai/draft-plan (unauth) -> %{http_code}\n" -X POST http://localhost:3100/api/ai/draft-plan -H 'Content-Type: application/json' -d '{}'
+curl -s -o /dev/null -w "POST /api/cron/hourly-notices (no secret) -> %{http_code}\n" -X POST http://localhost:3100/api/cron/hourly-notices
+curl -s -o /dev/null -w "POST /api/cron/daily-maintenance (no secret) -> %{http_code}\n" -X POST http://localhost:3100/api/cron/daily-maintenance
 ```
 
 Expected: `200` for `GET /api/trips`, and `401` for all other lines.

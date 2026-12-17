@@ -1,7 +1,7 @@
 # Phased Implementation Plan — TripTrust (Sathi)
 
-> **Last Updated:** 2026-12-13  
-> **Status:** All 6 phases implemented & verified (`tsc`, `vitest`, `build`, smoke tests). See [TESTING_GUIDE.md](TESTING_GUIDE.md) for full manual verification steps.  
+> **Last Updated:** 2026-12-17
+> **Status:** All 6 phases implemented & verified, plus presentation hardening (2026-12-17): `tsc` clean, `vitest` 23/23 passing, production build, and browser smoke tests. See [TESTING_GUIDE.md](TESTING_GUIDE.md) and [DEMO_ACCOUNTS.md](DEMO_ACCOUNTS.md).
 > **Workflow Rule:** After each phase is completed, update all relevant docs (`IMPLEMENTATION_PLAN.md`, `API_CONTRACTS.md`, etc.) to match the implemented code and routes before moving on.
 
 ---
@@ -16,6 +16,7 @@
 | **Phase 4** | Payment Ledger, Disputes & Settlement | Done | `payment_notices`, immutable `notice_events`, 2/3 quorum + 48h timer, dispute resolution + admin escalation (`/admin/disputes`), greedy settlement |
 | **Phase 5** | Reputation, Ratings, Safety & Cron Jobs | Done | 7-day blind post-trip ratings, `user_reputation`, `/users/[id]`, `reports` queue (`/admin/reports`), hourly/daily cron endpoints, KYC retention purge |
 | **Phase 6** | AI Itinerary Planner & Monetization | Done | Host-only AI planner with confidence indicators (`/api/ai/draft-plan`, `/api/trips/[id]/ai-plan`), outdated-price flagging, `ai_usage_logs`, subscription tier gates |
+| **Hardening** | Presentation, demo data & UX fixes | Done | Logo/home/login redesign, `/my-trips`, `/profile`, costs-engine fix, ledger outstanding summary, 8 demo accounts / 6 trips |
 
 ---
 
@@ -68,7 +69,7 @@
 
 ### User Verification Gate (After Phase 3 Build)
 1. **Versioning:** As host, add a line item (e.g., Chander Gari ৳10,000) → edit it to ৳10,001 → open Edit History and verify v1 is preserved as `superseded`.
-2. **Voting & Rounding:** With 3 members (2 `share`, 1 `individual` with ৳1,500), verify the 2 sharers split ৳10,001 deterministically (earliest-joined gets `৳5,001`, second gets `৳5,000`).
+2. **Voting & Rounding:** With 3 members (2 `share`, 1 `individual` with ৳1,500) on a ৳9,001 item, verify the individual pays ৳1,500 and the sharers split the remaining ৳7,501 deterministically (earliest-joined gets `৳3,751`, second gets `৳3,750`). The item must sum to ৳9,001; individual budgets must not be double-counted.
 3. **Add-Request & Lock Guard:** Leave 1 item unvoted by a member → try to click **Lock Roster** → verify it blocks and shows who hasn't voted. Submit an `add_request` as a member → approve as host.
 4. **Green Light:** Confirm → commit & push Phase 3 to GitHub.
 
@@ -88,7 +89,7 @@
 ### User Verification Gate (After Phase 4 Build)
 1. **Expense & Quorum:** In a 3-member `LOCKED` trip, Member A logs a ৳6,000 hotel payment → Member B acknowledges → verify it reaches `acknowledged` (2/3 met or all acked).
 2. **Dispute & Escalation:** Member B logs a payment → Member C disputes with a note → Host resolves (`resolution_upheld`). Then Host logs a payment → Member B disputes → verify it auto-escalates to `/admin/disputes` (Host cannot self-resolve).
-3. **Settlement Loop:** Complete the trip → verify "Who owes whom" shows exact `৳` transfers summing to zero → debtor logs a `settlement` notice → creditor acknowledges.
+3. **Settlement Loop:** Complete the trip → verify "Who owes whom" shows exact `৳` transfers. When every expense is acknowledged, transfers sum to zero (Kuakata is the seeded clean example). If a notice is disputed or pending, the ledger shows an outstanding balance and transfers only settle confirmed balances (Srimangal is the seeded example) → debtor logs a `settlement` notice → creditor acknowledges.
 4. **Green Light:** Confirm → commit & push Phase 4 to GitHub.
 
 ---
@@ -122,3 +123,21 @@
 1. **AI Generation:** As a `free` host on `/trips/new`, prompt the AI for a 3-day Sajek trip → verify editable draft line items appear with confidence ranges.
 2. **Credit Cap:** Exhaust the 3 free AI credits → verify the 4th request gracefully falls back to manual editing with an upgrade prompt.
 3. **Final Regression & Green Light:** Run full `npm run lint`, `npx tsc --noEmit`, `npm test`, and `npm run build` → push Phase 6 to GitHub.
+
+---
+
+## Presentation Hardening (2026-12-17)
+
+### Scope
+- New logo, navbar/footer, home page, and login demo grid; `/my-trips` dashboard and `/profile` reputation/audit page.
+- Fix the cost engine double-counting individual budgets; add regression tests.
+- Add total share / total paid / outstanding summary to the ledger; clarify that only acknowledged/resolved expenses count.
+- Enrich the idempotent seed with 8 accounts and 6 trips across all statuses, plus women-only, pending requests, versioning, add-ons, disputes, ratings, and a zero-sum completed trip.
+- Fix trip-detail refresh after accept/reject/actions with cache-busted requests; make login demo accounts switch sessions cleanly.
+- Update all docs to match implemented behavior and add `docs/DEMO_ACCOUNTS.md`.
+
+### Verification
+1. `npx tsc --noEmit` — 0 errors.
+2. `npm test` — 6/6 files, 23/23 tests passing.
+3. `npm run build` — production build succeeds.
+4. Browser pass: accept Farhana on Sajek (published → forming, 2/8, pending list clears); accept Sadia on Saint Martin (women-only, 2/6); open Kuakata ledger (total share = paid = ৳8,100, Balanced, two transfers); open Srimangal ledger (15,501 share, 9,000 paid, 6,501 outstanding, escalated dispute); admin `/admin/kyc`, `/admin/disputes`, `/admin/reports`; switch demo accounts without manual sign-out.

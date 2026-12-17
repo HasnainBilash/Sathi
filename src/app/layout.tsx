@@ -4,7 +4,7 @@ import "./globals.css";
 import Providers from "@/components/Providers";
 import Navbar from "@/components/Navbar";
 import Link from "next/link";
-import { ShieldCheck, Heart } from "lucide-react";
+import Logo from "@/components/Logo";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -36,30 +36,50 @@ export default function RootLayout({
         <Providers>
           <Navbar />
           <main className="flex-1">{children}</main>
-          <footer className="bg-white border-t border-stone-200 py-10 mt-16">
-            <div className="max-w-6xl mx-auto px-4 sm:px-6 flex flex-col md:flex-row items-center justify-between gap-6 text-xs text-stone-500">
-              <div className="flex items-center gap-2">
-                <span className="font-bold text-stone-900 text-sm">সাথী Sathi</span>
-                <span>•</span>
-                <span>Verified Trip Partners for Bangladesh</span>
+          <footer className="mt-16 border-t border-stone-200 bg-white py-10">
+            <div className="mx-auto max-w-6xl px-4 sm:px-6">
+              <div className="flex flex-col items-start justify-between gap-8 md:flex-row md:items-end">
+                <div className="max-w-sm">
+                  <Logo />
+                  <p className="mt-3 text-xs leading-relaxed text-stone-500">
+                    Verified group travel for Bangladesh. Plan together, split every
+                    Taka fairly, and settle with zero drama.
+                  </p>
+                </div>
+                <div className="grid grid-cols-2 gap-8 text-xs">
+                  <div>
+                    <p className="font-bold text-stone-900">Explore</p>
+                    <div className="mt-2 flex flex-col gap-1.5">
+                      <Link href="/trips" className="text-stone-500 transition hover:text-stone-900">
+                        Trip board
+                      </Link>
+                      <Link href="/trips/new" className="text-stone-500 transition hover:text-stone-900">
+                        Post a trip
+                      </Link>
+                      <Link href="/my-trips" className="text-stone-500 transition hover:text-stone-900">
+                        My trips
+                      </Link>
+                    </div>
+                  </div>
+                  <div>
+                    <p className="font-bold text-stone-900">Account</p>
+                    <div className="mt-2 flex flex-col gap-1.5">
+                      <Link href="/login" className="text-stone-500 transition hover:text-stone-900">
+                        Sign in
+                      </Link>
+                      <Link href="/register" className="text-stone-500 transition hover:text-stone-900">
+                        Create account
+                      </Link>
+                      <Link href="/verify" className="text-stone-500 transition hover:text-stone-900">
+                        NID verification
+                      </Link>
+                    </div>
+                  </div>
+                </div>
               </div>
-              <div className="flex items-center gap-6">
-                <Link href="/trips" className="hover:text-stone-900 transition">
-                  Trip Board
-                </Link>
-                <Link href="/verify" className="hover:text-stone-900 transition flex items-center gap-1">
-                  <ShieldCheck size={14} className="text-[#155e39]" />
-                  NID Verification
-                </Link>
-                <Link href="/trips/new" className="hover:text-stone-900 transition">
-                  Post a Trip
-                </Link>
-                <Link href="/my-trips" className="hover:text-stone-900 transition">
-                  My Trips
-                </Link>
-              </div>
-              <div className="flex items-center gap-1 text-stone-400">
-                Built with <Heart size={13} className="text-rose-500 fill-rose-500" /> for travelers across Bangladesh
+              <div className="mt-8 flex flex-col items-center justify-between gap-2 border-t border-stone-100 pt-5 text-[11px] text-stone-400 md:flex-row">
+                <p>© 2026 সাথী Sathi — built for travelers across Bangladesh.</p>
+                <p>ID documents are manually reviewed. Sathi is not a government agency.</p>
               </div>
             </div>
           </footer>

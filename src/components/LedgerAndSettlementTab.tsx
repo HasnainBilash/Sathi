@@ -350,6 +350,34 @@ export default function LedgerAndSettlementTab({
           </span>
         </div>
 
+        {(() => {
+          const totalPaid = nets.reduce((sum, n) => sum + n.paid, 0);
+          const totalShare = nets.reduce((sum, n) => sum + n.share, 0);
+          const outstanding = totalShare - totalPaid;
+          return (
+            <div className="mb-4 flex flex-wrap items-center gap-x-5 gap-y-2 rounded-2xl border border-stone-200 bg-stone-50/60 px-4 py-3 text-xs">
+              <span className="font-semibold text-stone-600">
+                Total share <span className="font-black text-stone-900">৳{totalShare.toLocaleString()}</span>
+              </span>
+              <span className="font-semibold text-stone-600">
+                Total paid <span className="font-black text-stone-900">৳{totalPaid.toLocaleString()}</span>
+              </span>
+              {outstanding > 0 ? (
+                <span className="font-bold text-amber-800">
+                  Outstanding ৳{outstanding.toLocaleString()}
+                </span>
+              ) : (
+                <span className="font-bold text-emerald-800">Balanced</span>
+              )}
+              {outstanding > 0 && (
+                <span className="text-stone-500">
+                  Only acknowledged expenses count as paid; disputed or unlogged items stay outstanding.
+                </span>
+              )}
+            </div>
+          );
+        })()}
+
         <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-3 mb-5">
           {nets.map((n) => (
             <div

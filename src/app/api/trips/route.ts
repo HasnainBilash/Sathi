@@ -63,7 +63,11 @@ export async function GET(req: NextRequest) {
           0
         );
         const memberCount = t.members.length || 1;
-        const estimatedPerPerson = Math.round(totalEstimated / memberCount);
+        // Divide by the advertised capacity when it is known, otherwise by the
+        // current roster. Dividing by 1 for a host-only draft made per-person
+        // prices look absurdly high.
+        const capacity = Math.max(t.maxMembers ?? 0, memberCount, 1);
+        const estimatedPerPerson = Math.round(totalEstimated / capacity);
         const avgRating = t.host.reputation
           ? Number(t.host.reputation.avgRating)
           : 0;
@@ -80,6 +84,7 @@ export async function GET(req: NextRequest) {
           genderPreference: t.genderPreference,
           status: t.status,
           memberCount,
+          spotsLeft: Math.max(0, (t.maxMembers ?? memberCount) - memberCount),
           estimatedPerPerson,
           host: {
             id: t.host.id,

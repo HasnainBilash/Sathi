@@ -21,7 +21,7 @@ describe("Deterministic cost & rounding engine", () => {
     expect(shares.u1 + shares.u2 + shares.u3).toBe(10001);
   });
 
-  it("handles mixed share + individual budgets and excludes voided participations", () => {
+  it("funds individual budgets from the item total instead of double-counting them", () => {
     const summary = calculateTripCosts(
       [
         {
@@ -47,11 +47,77 @@ describe("Deterministic cost & rounding engine", () => {
       members
     );
 
-    // 9001 split between u1 and u2 -> u1=4501, u2=4500; u3 pays 1500 individual
-    expect(summary.byUser.u1.totalShare).toBe(4501);
-    expect(summary.byUser.u2.totalShare).toBe(4500);
+    // 1500 is covered by u3 individually; the remaining 7501 is split u1/u2.
+    expect(summary.byUser.u1.totalShare).toBe(3751);
+    expect(summary.byUser.u2.totalShare).toBe(3750);
     expect(summary.byUser.u3.totalShare).toBe(1500);
-    expect(summary.byUser.u1.savings).toBe(9001 - 4501);
-    expect(summary.groupSavings).toBe(9001 - 4501 + (9001 - 4500));
+    expect(
+      summary.byUser.u1.totalShare +
+        summary.byUser.u2.totalShare +
+        summary.byUser.u3.totalShare
+    ).toBe(9001);
+
+    const breakdown = summary.itemBreakdowns[0];
+    expect(breakdown.sharerCount).toBe(2);
+    expect(breakdown.individualCount).toBe(1);
+    expect(Object.values(breakdown.sharesByUser).reduce((a, b) => a + b, 0)).toBe(9001);
+    expect(breakdown.sharesByUser.u1).toBe(3751);
+    expect(breakdown.sharesByUser.u2).toBe(3750);
+    expect(breakdown.sharesByUser.u3).toBe(1500);
+
+    expect(summary.byUser.u1.savings).toBe(9001 - 3751);
+    expect(summary.byUser.u2.savings).toBe(9001 - 3750);
+    expect(summary.byUser.u3.savings).toBe(9001 - 1500);
+    expect(summary.groupSavings).toBe(
+      (9001 - 3751) + (9001 - 3750) + (9001 - 1500)
+    );
+  });
+
+  it("charges a full individual budget and nothing to sharers when the item is covered", () => {
+    const summary = calculateTripCosts(
+      [
+        {
+          id: "li2",
+          title: "Private guide",
+          estimatedTotal: 10000,
+          actualTotal: null,
+          status: "approved",
+          participations: [
+            { userId: "u1", mode: "share", individualBudget: null },
+            { userId: "u2", mode: "individual", individualBudget: 10000 },
+            { userId: "u3", mode: "individual", individualBudget: 0 },
+          ],
+        },
+      ],
+      members
+    );
+
+    expect(summary.byUser.u1.totalShare).toBe(0);
+    expect(summary.byUser.u2.totalShare).toBe(10000);
+    expect(summary.byUser.u3.totalShare).toBe(0);
+    expect(summary.groupSavings).toBe(10000 - 0 + 10000 - 10000 + 10000 - 0);
+  });
+
+  it("scales individual budgets down when they exceed the line item", () => {
+    const summary = calculateTripCosts(
+      [
+        {
+          id: "li3",
+          title: "Overbooked budgets",
+          estimatedTotal: 1000,
+          actualTotal: null,
+          status: "approved",
+          participations: [
+            { userId: "u1", mode: "individual", individualBudget: 600 },
+            { userId: "u2", mode: "individual", individualBudget: 800 },
+          ],
+        },
+      ],
+      members
+    );
+
+    expect(summary.byUser.u1.totalShare + summary.byUser.u2.totalShare).toBe(1000);
+    expect(summary.byUser.u1.totalShare).toBeGreaterThan(0);
+    expect(summary.byUser.u2.totalShare).toBeGreaterThan(0);
   });
 });

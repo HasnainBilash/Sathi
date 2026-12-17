@@ -41,7 +41,7 @@ export async function GET(
   const canSeeAudit =
     isAdmin || viewerId === targetUserId || isHostOfPendingRequest;
 
-  const [unresolvedNotices, receivedRatings] = await Promise.all([
+  const [unresolvedNotices, receivedRatings, ratingCount, memberships] = await Promise.all([
     canSeeAudit
       ? prisma.paymentNotice.findMany({
           where: {
@@ -76,6 +76,24 @@ export async function GET(
       orderBy: { submittedAt: "desc" },
       take: 30,
     }),
+    prisma.tripRating.count({ where: { rateeId: targetUserId } }),
+    prisma.tripMember.findMany({
+      where: { userId: targetUserId, voidedAt: null },
+      include: {
+        trip: {
+          select: {
+            id: true,
+            title: true,
+            startDate: true,
+            endDate: true,
+            status: true,
+            hostId: true,
+            host: { select: { fullName: true } },
+          },
+        },
+      },
+      orderBy: { joinedAt: "desc" },
+    }),
   ]);
 
   const visibleRatings = receivedRatings
@@ -105,6 +123,7 @@ export async function GET(
       fullName: target.fullName,
       kycStatus: target.kycStatus,
       kycVerifiedAt: target.kycVerifiedAt,
+      subscriptionTier: target.subscriptionTier,
       createdAt: target.createdAt,
     },
     reputation: target.reputation
@@ -127,6 +146,17 @@ export async function GET(
           lastComputedAt: null,
         },
     visibleRatings,
+    ratingCount,
+    trips: memberships.map((m) => ({
+      id: m.trip.id,
+      title: m.trip.title,
+      startDate: m.trip.startDate,
+      endDate: m.trip.endDate,
+      status: m.trip.status,
+      role: m.role,
+      hostName: m.trip.host.fullName,
+      isHost: m.trip.hostId === targetUserId,
+    })),
     canSeeAudit,
     unresolvedAudit: unresolvedNotices.map((n) => ({
       id: n.id,

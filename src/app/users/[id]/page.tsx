@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { useParams } from "next/navigation";
+import { useRouteId } from "@/lib/useRouteId";
 import Link from "next/link";
 import { ShieldCheck, Star, AlertTriangle, Calendar, MapPin } from "lucide-react";
 import ReportModal from "@/components/ReportModal";
@@ -55,13 +55,13 @@ interface ReputationPayload {
 }
 
 export default function UserProfilePage() {
-  const params = useParams<{ id: string }>();
+  const userId = useRouteId(/\/users\/([^/]+)$/);
   const [data, setData] = useState<ReputationPayload | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
   useEffect(() => {
-    fetch(`/api/users/${params.id}/reputation`)
+    fetch(`/api/users/${userId}/reputation`)
       .then(async (res) => ({ ok: res.ok, body: await res.json() }))
       .then(({ ok, body }) => {
         if (!ok) setError(body.error || "User not found");
@@ -72,7 +72,7 @@ export default function UserProfilePage() {
         setError("Network error while loading profile");
         setLoading(false);
       });
-  }, [params.id]);
+  }, [userId]);
 
   if (loading) {
     return (

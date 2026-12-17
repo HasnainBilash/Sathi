@@ -1,270 +1,551 @@
 "use client";
 
-import { useState, useEffect } from "react";
-import { useSession } from "next-auth/react";
+import { useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
+import { useSession } from "next-auth/react";
+import { useRouter } from "next/navigation";
 import {
   ShieldCheck,
   Star,
   MapPin,
   Calendar,
   Compass,
-  CheckCircle,
-  MessageCircle,
-  Clock,
-  ThumbsUp,
   Award,
+  AlertTriangle,
+  Clock,
+  CheckCircle2,
+  ArrowRight,
+  BadgeCheck,
 } from "lucide-react";
 import UserAvatar, { StarRating } from "@/components/UserAvatar";
-import { formatDate } from "@/lib/utils";
+import { formatCurrency, formatDate } from "@/lib/utils";
+
+type TripItem = {
+  id: string;
+  title: string;
+  startDate: string;
+  endDate: string;
+  status: string;
+  role: string;
+  hostName: string;
+  isHost: boolean;
+};
+
+type Rating = {
+  id: string;
+  tripId: string;
+  tripTitle: string;
+  raterName: string;
+  reliability: number;
+  communication: number;
+  punctuality: number;
+  overall: number;
+  note: string | null;
+  submittedAt: string;
+};
+
+type AuditItem = {
+  id: string;
+  tripId: string;
+  tripTitle: string;
+  amount: number;
+  noticeType: string;
+  status: string;
+  deadlineAt: string;
+  events: Array<{
+    id: string;
+    eventType: string;
+    note: string | null;
+    actorName: string;
+    createdAt: string;
+  }>;
+};
+
+type ReputationPayload = {
+  user: {
+    id: string;
+    fullName: string;
+    kycStatus: string;
+    kycVerifiedAt: string | null;
+    subscriptionTier: string;
+    createdAt: string;
+  };
+  reputation: {
+    tripsCompleted: number;
+    tripsHosted: number;
+    tripsCancelledAsHost: number;
+    avgRating: number;
+    disputesLostAsPayer: number;
+    disputesLostAsDisputer: number;
+    lastComputedAt: string | null;
+  };
+  visibleRatings: Rating[];
+  ratingCount: number;
+  trips: TripItem[];
+  canSeeAudit: boolean;
+  unresolvedAudit: AuditItem[];
+};
+
+const TIER_LABELS: Record<string, string> = {
+  free: "Free",
+  plus: "Plus",
+  pro: "Pro",
+};
+
+const STATUS_STYLES: Record<string, string> = {
+  completed: "bg-teal-50 text-teal-800 border-teal-200",
+  settled: "bg-emerald-50 text-emerald-800 border-emerald-200",
+  in_progress: "bg-emerald-50 text-emerald-800 border-emerald-200",
+  forming: "bg-amber-50 text-amber-900 border-amber-200",
+  locked: "bg-violet-50 text-violet-800 border-violet-200",
+  published: "bg-blue-50 text-blue-800 border-blue-200",
+  draft: "bg-stone-100 text-stone-700 border-stone-200",
+  cancelled: "bg-rose-50 text-rose-800 border-rose-200",
+  archived: "bg-stone-100 text-stone-600 border-stone-200",
+};
+
+function average(values: number[]) {
+  if (values.length === 0) return null;
+  return values.reduce((sum, value) => sum + value, 0) / values.length;
+}
 
 export default function ProfilePage() {
-  const { data: session } = useSession();
-  const [profile, setProfile] = useState<any>(null);
+  const { data: session, status } = useSession();
+  const router = useRouter();
+  const [data, setData] = useState<ReputationPayload | null>(null);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
 
   useEffect(() => {
-    async function loadProfile() {
-      if (session?.user?.id) {
-        try {
-          const res = await fetch(`/api/users/${session.user.id}`);
-          if (res.ok) {
-            const data = await res.json();
-            setProfile(data);
-            setLoading(false);
-            return;
-          }
-        } catch (err) {
-          console.warn("Using sample profile", err);
-        }
-      }
-
-      // Default mock profile with realistic Bangladeshi travel history
-      setProfile({
-        name: session?.user?.name || "Tanvir Ahmed",
-        email: session?.user?.email || "tanvir@example.com",
-        bio: "Backpacker, weekend explorer, and street photographer. Loves exploring Sajek, Sylhet and the hill tracts. Always on time and budget-conscious.",
-        isVerified: true,
-        verifiedAt: new Date(Date.now() - 86400000 * 45).toISOString(),
-        createdAt: new Date(Date.now() - 86400000 * 90).toISOString(),
-        ratings: {
-          _count: 7,
-          _avg: {
-            overallRating: 4.9,
-            punctuality: 5.0,
-            communication: 4.8,
-            trustworthiness: 5.0,
-          },
-        },
-        _count: {
-          trips: 5,
-          tripMembers: 7,
-        },
-        receivedRefs: [
-          {
-            id: "ref-1",
-            giver: { name: "Sadia Islam", image: null },
-            trip: { title: "Srimangal Tea Trails & Lawachara Forest Trek", destination: "Srimangal" },
-            overallRating: 5,
-            punctuality: 5,
-            communication: 5,
-            trustworthiness: 5,
-            comment: "Tanvir was super organized, punctual at Sayedabad counter, and shared the resort bill transparently. 10/10 companion!",
-            createdAt: new Date(Date.now() - 86400000 * 12).toISOString(),
-          },
-          {
-            id: "ref-2",
-            giver: { name: "Rakib Hassan", image: null },
-            trip: { title: "Tanguar Haor Luxury Houseboat Cruise", destination: "Tanguar Haor" },
-            overallRating: 5,
-            punctuality: 5,
-            communication: 4,
-            trustworthiness: 5,
-            comment: "Great companion for boat trips! Kept the vibe high and helped bargain for fresh fish from haor fishermen.",
-            createdAt: new Date(Date.now() - 86400000 * 30).toISOString(),
-          },
-        ],
-      });
-      setLoading(false);
+    if (status === "unauthenticated") {
+      router.push("/login?callbackUrl=/profile");
+      return;
     }
+    if (status !== "authenticated" || !session?.user?.id) return;
 
-    loadProfile();
-  }, [session]);
+    let cancelled = false;
+    fetch(`/api/users/${session.user.id}/reputation`)
+      .then((res) => {
+        if (!res.ok) throw new Error("Unable to load your profile");
+        return res.json();
+      })
+      .then((payload) => {
+        if (cancelled) return;
+        setData(payload);
+        setError("");
+      })
+      .catch((err) => {
+        if (!cancelled) setError(err.message || "Something went wrong");
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
 
-  if (loading) {
+    return () => {
+      cancelled = true;
+    };
+  }, [status, session?.user?.id, router]);
+
+  if (loading || status === "loading") {
     return (
-      <div className="max-w-4xl mx-auto px-4 py-20 text-center space-y-3">
-        <div className="w-8 h-8 border-3 border-emerald-600 border-t-transparent rounded-full animate-spin mx-auto" />
-        <p className="text-slate-500 text-sm">Loading traveler profile...</p>
+      <div className="mx-auto max-w-5xl space-y-5 px-4 py-12">
+        <div className="h-40 animate-pulse rounded-3xl bg-stone-200/60" />
+        <div className="grid gap-4 sm:grid-cols-3">
+          <div className="h-28 animate-pulse rounded-3xl bg-stone-200/50" />
+          <div className="h-28 animate-pulse rounded-3xl bg-stone-200/50" />
+          <div className="h-28 animate-pulse rounded-3xl bg-stone-200/50" />
+        </div>
       </div>
     );
   }
 
-  const avg = profile?.ratings?._avg || {};
+  if (status === "unauthenticated") return null;
 
-  return (
-    <div className="max-w-4xl mx-auto px-4 py-10 space-y-8">
-      {/* Profile Header */}
-      <div className="bg-white rounded-3xl border border-slate-200/80 shadow-sm p-6 sm:p-8 space-y-6">
-        <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-6">
-          <div className="flex items-center gap-4">
-            <UserAvatar
-              name={profile.name}
-              image={profile.image}
-              isVerified={profile.isVerified}
-              size="lg"
-            />
-            <div>
-              <div className="flex items-center gap-2">
-                <h1 className="text-2xl font-bold text-slate-900">{profile.name}</h1>
-                {profile.isVerified && (
-                  <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
-                    <ShieldCheck size={14} className="text-emerald-600" />
-                    NID Verified
-                  </span>
-                )}
-              </div>
-              <p className="text-xs text-slate-400 mt-0.5">
-                Member since {formatDate(profile.createdAt)}
-              </p>
-            </div>
-          </div>
-
-          <div className="flex items-center gap-2">
-            <Link
-              href="/my-trips"
-              className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold transition flex items-center gap-1.5 shadow-2xs"
+  if (error || !data) {
+    return (
+      <div className="mx-auto max-w-md px-4 py-24 text-center">
+        <div className="rounded-3xl border border-stone-200 bg-white p-8">
+          <p className="text-sm font-bold text-stone-900">
+            {error || "Your profile could not be loaded."}
+          </p>
+          <div className="mt-5 flex justify-center gap-2">
+            <button
+              type="button"
+              onClick={() => window.location.reload()}
+              className="rounded-xl bg-stone-900 px-4 py-2 text-xs font-bold text-white"
             >
-              <Compass size={15} />
-              My Planned Trips
-            </Link>
-
+              Retry
+            </button>
             <Link
-              href="/verify"
-              className="px-4 py-2 rounded-xl border border-slate-200 text-slate-700 text-xs font-bold hover:bg-slate-50 transition flex items-center gap-1.5"
+              href="/trips"
+              className="rounded-xl border border-stone-200 px-4 py-2 text-xs font-bold text-stone-700"
             >
-              <ShieldCheck size={15} className="text-emerald-600" />
-              {profile.isVerified ? "NID Verified" : "Verify NID"}
+              Browse trips
             </Link>
-          </div>
-        </div>
-
-        <p className="text-sm text-slate-600 leading-relaxed border-t border-slate-100 pt-4">
-          {profile.bio || "No bio added yet."}
-        </p>
-
-        {/* Stats Grid */}
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 pt-2">
-          <div className="bg-slate-50 p-4 rounded-2xl border border-slate-100 text-center">
-            <div className="text-2xl font-extrabold text-slate-800">
-              {profile._count?.tripMembers || 7}
-            </div>
-            <div className="text-xs text-slate-500 mt-1">Trips Completed</div>
-          </div>
-
-          <div className="bg-slate-50 p-4 rounded-2xl border border-slate-100 text-center">
-            <div className="text-2xl font-extrabold text-emerald-600">
-              {avg.overallRating ? avg.overallRating.toFixed(1) : "5.0"}
-            </div>
-            <div className="text-xs text-slate-500 mt-1">Overall Rating (★)</div>
-          </div>
-
-          <div className="bg-slate-50 p-4 rounded-2xl border border-slate-100 text-center">
-            <div className="text-2xl font-extrabold text-teal-600">100%</div>
-            <div className="text-xs text-slate-500 mt-1">Verification Score</div>
-          </div>
-
-          <div className="bg-slate-50 p-4 rounded-2xl border border-slate-100 text-center">
-            <div className="text-2xl font-extrabold text-slate-800">
-              {profile.ratings?._count || 7}
-            </div>
-            <div className="text-xs text-slate-500 mt-1">Reviews Received</div>
           </div>
         </div>
       </div>
+    );
+  }
 
-      {/* Structured Reputation & Travel References */}
-      <div className="grid grid-cols-1 md:grid-cols-12 gap-6">
-        {/* Breakdown Card */}
-        <div className="md:col-span-5 bg-white rounded-2xl border border-slate-200/80 p-6 space-y-5">
-          <h2 className="text-base font-bold text-slate-900 flex items-center gap-2">
-            <Award size={18} className="text-emerald-600" />
-            Trust & Reputation Breakdown
-          </h2>
+  const { user, reputation, visibleRatings, ratingCount, trips, canSeeAudit, unresolvedAudit } = data;
+  const isVerified = user.kycStatus === "verified";
+  const avgReliability = average(visibleRatings.map((r) => r.reliability));
+  const avgCommunication = average(visibleRatings.map((r) => r.communication));
+  const avgPunctuality = average(visibleRatings.map((r) => r.punctuality));
+  const disputesLost =
+    reputation.disputesLostAsPayer + reputation.disputesLostAsDisputer;
 
-          <div className="space-y-4">
-            <div>
-              <div className="flex justify-between text-xs font-semibold text-slate-700 mb-1">
-                <span>Punctuality (Dep. & Meetings)</span>
-                <span className="text-emerald-700">{avg.punctuality ? avg.punctuality.toFixed(1) : "5.0"} / 5.0</span>
-              </div>
-              <div className="h-2 bg-slate-100 rounded-full overflow-hidden">
-                <div className="h-full bg-emerald-600 rounded-full" style={{ width: "100%" }} />
-              </div>
-            </div>
-
-            <div>
-              <div className="flex justify-between text-xs font-semibold text-slate-700 mb-1">
-                <span>Communication & Planning</span>
-                <span className="text-emerald-700">{avg.communication ? avg.communication.toFixed(1) : "4.8"} / 5.0</span>
-              </div>
-              <div className="h-2 bg-slate-100 rounded-full overflow-hidden">
-                <div className="h-full bg-emerald-600 rounded-full" style={{ width: "96%" }} />
-              </div>
-            </div>
-
-            <div>
-              <div className="flex justify-between text-xs font-semibold text-slate-700 mb-1">
-                <span>Financial Trust & Splitting</span>
-                <span className="text-emerald-700">{avg.trustworthiness ? avg.trustworthiness.toFixed(1) : "5.0"} / 5.0</span>
-              </div>
-              <div className="h-2 bg-slate-100 rounded-full overflow-hidden">
-                <div className="h-full bg-emerald-600 rounded-full" style={{ width: "100%" }} />
-              </div>
-            </div>
-          </div>
-
-          <div className="p-3.5 bg-emerald-50 rounded-xl border border-emerald-100 text-xs text-emerald-800">
-            <span className="font-bold">Verified Reputation: </span>
-            Reviews can only be submitted by travelers who physically completed a confirmed trip together.
-          </div>
-        </div>
-
-        {/* References List */}
-        <div className="md:col-span-7 bg-white rounded-2xl border border-slate-200/80 p-6 space-y-4">
-          <h2 className="text-base font-bold text-slate-900 flex items-center gap-2">
-            <MessageCircle size={18} className="text-emerald-600" />
-            Traveler References ({profile.receivedRefs?.length || 0})
-          </h2>
-
-          <div className="space-y-4">
-            {profile.receivedRefs?.map((ref: any) => (
-              <div
-                key={ref.id}
-                className="p-4 rounded-xl bg-slate-50 border border-slate-100 space-y-2.5"
-              >
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-2">
-                    <UserAvatar name={ref.giver.name} size="sm" showBadge={false} />
-                    <span className="text-xs font-bold text-slate-800">
-                      {ref.giver.name}
+  return (
+    <div className="min-h-[85vh] bg-[#fafaf9] py-8 sm:py-12 px-4 sm:px-6">
+      <div className="mx-auto max-w-5xl space-y-6">
+        {/* Header */}
+        <div className="rounded-3xl border border-stone-200 bg-white p-6 shadow-xs sm:p-8">
+          <div className="flex flex-col gap-6 sm:flex-row sm:items-start sm:justify-between">
+            <div className="flex items-start gap-4">
+              <UserAvatar
+                name={user.fullName}
+                isVerified={isVerified}
+                size="lg"
+              />
+              <div className="min-w-0">
+                <div className="flex flex-wrap items-center gap-2">
+                  <h1 className="text-2xl font-extrabold tracking-tight text-stone-900">
+                    {user.fullName}
+                  </h1>
+                  {isVerified ? (
+                    <span className="inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-[11px] font-bold text-emerald-800">
+                      <ShieldCheck size={13} />
+                      ID Reviewed
                     </span>
-                  </div>
-                  <StarRating rating={ref.overallRating} size={14} />
+                  ) : (
+                    <span className="inline-flex items-center gap-1 rounded-full border border-amber-200 bg-amber-50 px-2.5 py-0.5 text-[11px] font-bold text-amber-900">
+                      <Clock size={13} />
+                      {user.kycStatus}
+                    </span>
+                  )}
+                  <span className="rounded-full bg-stone-100 px-2.5 py-0.5 text-[11px] font-bold text-stone-700">
+                    {TIER_LABELS[user.subscriptionTier] ?? user.subscriptionTier}
+                  </span>
                 </div>
-
-                <p className="text-xs text-slate-600 italic">
-                  &ldquo;{ref.comment}&rdquo;
+                <p className="mt-1 text-xs text-stone-500">
+                  Member since {formatDate(user.createdAt)}
+                  {user.kycVerifiedAt
+                    ? ` · ID reviewed ${formatDate(user.kycVerifiedAt)}`
+                    : ""}
                 </p>
-
-                <div className="flex items-center justify-between text-[11px] text-slate-400 pt-1">
-                  <span>Trip: {ref.trip.destination}</span>
-                  <span>{formatDate(ref.createdAt)}</span>
-                </div>
+                <p className="mt-3 max-w-xl text-sm text-stone-600">
+                  {isVerified
+                    ? "Verified traveler on Sathi. Ratings are shared only after completed trips, so your references reflect real time together."
+                    : "Complete your ID verification to join trips, post plans, and build a verified travel record."}
+                </p>
               </div>
-            ))}
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+              <Link
+                href="/trips/new"
+                className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-700 px-4 py-2 text-xs font-bold text-white transition hover:bg-emerald-800"
+              >
+                <Compass size={14} />
+                Post a trip
+              </Link>
+              <Link
+                href="/trips"
+                className="inline-flex items-center gap-1.5 rounded-xl border border-stone-200 bg-white px-4 py-2 text-xs font-bold text-stone-700 transition hover:bg-stone-50"
+              >
+                Browse trips
+              </Link>
+              {!isVerified && (
+                <Link
+                  href="/verify"
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-amber-200 bg-amber-50 px-4 py-2 text-xs font-bold text-amber-900 transition hover:bg-amber-100"
+                >
+                  <ShieldCheck size={14} />
+                  {user.kycStatus === "pending" ? "KYC pending" : "Verify ID"}
+                </Link>
+              )}
+            </div>
           </div>
         </div>
+
+        {/* Stats */}
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+          <StatCard label="Trips completed" value={reputation.tripsCompleted} />
+          <StatCard label="Trips hosted" value={reputation.tripsHosted} />
+          <StatCard
+            label="Average rating"
+            value={reputation.avgRating > 0 ? reputation.avgRating.toFixed(1) : "—"}
+            icon={<Star size={14} className="text-amber-500" />}
+          />
+          <StatCard label="Reviews received" value={ratingCount} />
+          <StatCard label="Disputes lost" value={disputesLost} />
+        </div>
+
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+          {/* Reputation breakdown */}
+          <section className="rounded-3xl border border-stone-200 bg-white p-6 lg:col-span-5">
+            <div className="flex items-center gap-2">
+              <Award size={18} className="text-emerald-700" />
+              <h2 className="text-base font-bold text-stone-900">Reputation breakdown</h2>
+            </div>
+            <p className="mt-1 text-xs text-stone-500">
+              Averages from revealed peer ratings. Ratings stay blind until every
+              member submits or the 7-day window closes.
+            </p>
+
+            <div className="mt-5 space-y-4">
+              <BreakdownBar
+                label="Overall"
+                value={reputation.avgRating}
+                subtitle={`${ratingCount} review${ratingCount === 1 ? "" : "s"}`}
+              />
+              <BreakdownBar
+                label="Reliability"
+                value={avgReliability ?? 0}
+                placeholder={!avgReliability}
+              />
+              <BreakdownBar
+                label="Communication"
+                value={avgCommunication ?? 0}
+                placeholder={!avgCommunication}
+              />
+              <BreakdownBar
+                label="Punctuality"
+                value={avgPunctuality ?? 0}
+                placeholder={!avgPunctuality}
+              />
+            </div>
+
+            <div className="mt-5 rounded-2xl border border-emerald-100 bg-emerald-50/60 p-4 text-xs leading-relaxed text-emerald-900">
+              <span className="font-bold">How this works: </span>
+              ratings can only be submitted by travelers who completed a trip together.
+              Disputes are counted separately, and unresolved payments are visible only
+              to you, admins, and hosts reviewing a pending request.
+            </div>
+          </section>
+
+          {/* Travel history */}
+          <section className="rounded-3xl border border-stone-200 bg-white p-6 lg:col-span-7">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <MapPin size={18} className="text-emerald-700" />
+                <h2 className="text-base font-bold text-stone-900">Travel history</h2>
+              </div>
+              <span className="rounded-full bg-stone-100 px-2.5 py-1 text-[11px] font-bold text-stone-600">
+                {trips.length} trip{trips.length === 1 ? "" : "s"}
+              </span>
+            </div>
+
+            {trips.length === 0 ? (
+              <div className="mt-4 rounded-2xl border border-dashed border-stone-200 px-5 py-10 text-center">
+                <p className="text-sm font-semibold text-stone-800">No trips yet</p>
+                <p className="mt-1 text-xs text-stone-500">
+                  Post a trip or request to join one to start your travel history.
+                </p>
+                <Link
+                  href="/trips"
+                  className="mt-4 inline-flex items-center gap-1.5 rounded-xl bg-stone-900 px-4 py-2 text-xs font-bold text-white"
+                >
+                  Browse trips
+                  <ArrowRight size={14} />
+                </Link>
+              </div>
+            ) : (
+              <div className="mt-4 divide-y divide-stone-100">
+                {trips.map((trip) => (
+                  <div key={trip.id} className="flex flex-col gap-2 py-3 sm:flex-row sm:items-center sm:justify-between">
+                    <div className="min-w-0">
+                      <Link
+                        href={`/trips/${trip.id}`}
+                        className="text-sm font-bold text-stone-900 hover:text-emerald-800"
+                      >
+                        {trip.title}
+                      </Link>
+                      <p className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-stone-500">
+                        <span className="flex items-center gap-1">
+                          <Calendar size={12} />
+                          {formatDate(trip.startDate)} – {formatDate(trip.endDate)}
+                        </span>
+                        <span className="text-stone-300">·</span>
+                        <span>{trip.hostName}</span>
+                        <span className="text-stone-300">·</span>
+                        <span>
+                          {trip.isHost ? "Host" : trip.role === "moderator" ? "Moderator" : "Member"}
+                        </span>
+                      </p>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <span
+                        className={`rounded-full border px-2.5 py-1 text-[10px] font-bold uppercase tracking-wide ${
+                          STATUS_STYLES[trip.status] ?? STATUS_STYLES.draft
+                        }`}
+                      >
+                        {trip.status.replace("_", " ")}
+                      </span>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </section>
+        </div>
+
+        {/* Ratings received */}
+        <section className="rounded-3xl border border-stone-200 bg-white p-6">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <Star size={18} className="text-amber-500" />
+              <h2 className="text-base font-bold text-stone-900">Ratings received</h2>
+            </div>
+            <span className="rounded-full bg-stone-100 px-2.5 py-1 text-[11px] font-bold text-stone-600">
+              {visibleRatings.length} revealed
+            </span>
+          </div>
+
+          {visibleRatings.length === 0 ? (
+            <div className="mt-4 rounded-2xl border border-dashed border-stone-200 px-5 py-10 text-center">
+              <p className="text-sm font-semibold text-stone-800">No public ratings yet</p>
+              <p className="mt-1 text-xs text-stone-500">
+                Ratings reveal once all trip members submit or the 7-day window closes.
+              </p>
+            </div>
+          ) : (
+            <div className="mt-4 divide-y divide-stone-100">
+              {visibleRatings.map((rating) => (
+                <div key={rating.id} className="py-3.5">
+                  <div className="flex flex-wrap items-start justify-between gap-2">
+                    <div>
+                      <p className="text-sm font-bold text-stone-900">{rating.raterName}</p>
+                      <p className="text-xs text-stone-500">{rating.tripTitle}</p>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <StarRating rating={rating.overall} size={14} />
+                      <span className="text-[11px] font-bold text-stone-500">
+                        {formatDate(rating.submittedAt)}
+                      </span>
+                    </div>
+                  </div>
+                  <p className="mt-1.5 text-xs text-stone-500">
+                    Reliability {rating.reliability}/5 · Communication {rating.communication}
+                    /5 · Punctuality {rating.punctuality}/5
+                  </p>
+                  {rating.note && (
+                    <p className="mt-1.5 text-xs italic text-stone-700">&ldquo;{rating.note}&rdquo;</p>
+                  )}
+                </div>
+              ))}
+            </div>
+          )}
+        </section>
+
+        {/* Audit view (self/admin/host with pending request) */}
+        {canSeeAudit && (
+          <section className="rounded-3xl border border-amber-200 bg-white p-6">
+            <div className="flex items-center gap-2">
+              <AlertTriangle size={18} className="text-amber-600" />
+              <h2 className="text-base font-bold text-stone-900">Unresolved payment audit</h2>
+            </div>
+            <p className="mt-1 text-xs text-stone-500">
+              Expired or unresolved notices where you are the payer. This view is
+              intentionally limited.
+            </p>
+
+            {unresolvedAudit.length === 0 ? (
+              <div className="mt-4 flex items-center gap-2 rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-800">
+                <CheckCircle2 size={16} />
+                Clean record — no unresolved expired payment notices.
+              </div>
+            ) : (
+              <div className="mt-4 space-y-3">
+                {unresolvedAudit.map((item) => (
+                  <div key={item.id} className="rounded-2xl border border-amber-200 bg-amber-50/40 p-4">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <p className="text-sm font-bold text-stone-900">
+                        {item.tripTitle} · {formatCurrency(item.amount)} · {item.noticeType}
+                      </p>
+                      <span className="rounded-full bg-stone-200 px-2.5 py-1 text-[10px] font-bold uppercase text-stone-800">
+                        {item.status}
+                      </span>
+                    </div>
+                    <div className="mt-2 space-y-1">
+                      {item.events.map((event) => (
+                        <p key={event.id} className="text-xs text-stone-600">
+                          <span className="font-bold text-stone-800">
+                            {event.eventType.replace(/_/g, " ")}
+                          </span>{" "}
+                          by {event.actorName} · {formatDate(event.createdAt)}
+                          {event.note && ` — "${event.note}"`}
+                        </p>
+                      ))}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </section>
+        )}
+
+        <div className="flex items-center justify-between gap-3 pb-4 text-xs text-stone-500">
+          <span className="flex items-center gap-1.5">
+            <BadgeCheck size={14} className="text-emerald-700" />
+            Sathi reputation is built from completed trips and transparent ledger history.
+          </span>
+          <Link href="/my-trips" className="font-bold text-emerald-800 hover:underline">
+            Manage my trips →
+          </Link>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function StatCard({
+  label,
+  value,
+  icon,
+}: {
+  label: string;
+  value: string | number;
+  icon?: ReactNode;
+}) {
+  return (
+    <div className="rounded-2xl border border-stone-200 bg-white p-4">
+      <div className="flex items-center justify-between text-stone-400">
+        <span className="text-[11px] font-bold uppercase tracking-wider">{label}</span>
+        {icon}
+      </div>
+      <p className="mt-2 text-2xl font-extrabold tracking-tight text-stone-900">{value}</p>
+    </div>
+  );
+}
+
+function BreakdownBar({
+  label,
+  value,
+  placeholder,
+  subtitle,
+}: {
+  label: string;
+  value: number;
+  placeholder?: boolean;
+  subtitle?: string;
+}) {
+  const percent = Math.max(0, Math.min(100, (value / 5) * 100));
+  return (
+    <div>
+      <div className="flex items-end justify-between gap-2">
+        <span className="text-xs font-semibold text-stone-700">{label}</span>
+        <span className="text-xs font-bold text-stone-900">
+          {placeholder ? "—" : `${value.toFixed(1)} / 5`}
+          {subtitle && <span className="ml-1 font-normal text-stone-400">{subtitle}</span>}
+        </span>
+      </div>
+      <div className="mt-1.5 h-2 overflow-hidden rounded-full bg-stone-100">
+        <div
+          className="h-full rounded-full bg-emerald-700 transition-all"
+          style={{ width: `${placeholder ? 0 : percent}%` }}
+        />
       </div>
     </div>
   );

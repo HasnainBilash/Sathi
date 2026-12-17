@@ -1,6 +1,6 @@
 # App Flow & State Machines — TripTrust (Sathi)
 
-> **Last Updated:** 2026-12-06
+> **Last Updated:** 2026-12-17
 
 ---
 
@@ -63,11 +63,12 @@ stateDiagram-v2
 2. Verified user opens `/trips/[id]` (summary plan + host reputation visible; member payment details hidden).
 3. User clicks **"Request to Join"** with intro note.
 4. Host views requester's Verified badge, trip count, ratings, and dispute history → **Accept** or **Reject**.
-5. Accepted member enters `/trips/[id]` workspace:
+5. The host view refetches the trip with a cache-busted request after Accept/Reject, so the status changes to `forming` and the Active Members list updates immediately (no manual reload).
+6. Accepted member enters `/trips/[id]` workspace:
    - Votes `share` or `individual` (with budget) on every approved line item.
    - Submits `add_requests` for new items/edits or comments on existing items.
    - Sees live **Savings Indicator** (per-member savings, group savings, next-member drop sentence).
-6. Once all active members vote on all approved items, Host locks roster (`LOCKED`) → generates shareable **Trip Manifest**.
+7. Once all active members vote on all approved items, Host locks roster (`LOCKED`) → generates shareable **Trip Manifest**.
 
 ### Flow D: Payment Tracking, Disputes & Settlement
 1. During `LOCKED`, `IN_PROGRESS`, or up to 7 days in `COMPLETED`, a member who paid logs an `expense` notice linked to line item(s) with TrxID/receipt.
@@ -75,6 +76,10 @@ stateDiagram-v2
 3. If disputed:
    - If Host is neither payer nor disputer → uninvolved Host or Moderator resolves (`resolution_upheld` or `resolution_rejected`).
    - If Host is payer or disputer → auto-escalates to `/admin/disputes`.
-4. At `COMPLETED`, system computes `net[user]` and minimum-transaction settlement instructions (*"Ahmed pays Karim ৳450"*).
+4. At `COMPLETED` (or whenever the ledger is opened), system computes `net[user]` from `acknowledged`/`resolved` notices only and shows minimum-transaction settlement instructions (*"Ahmed pays Karim ৳450"*). Disputed/pending/unpaid expenses remain outstanding; nets may not sum to `৳0`, and the UI displays the outstanding balance alongside the confirmed transfers.
 5. Debtors pay via bKash/Nagad/cash and log a `settlement` notice (`recipient_id = Karim`). Karim acknowledges → loop closes.
 6. After 7-day rating window + all notices terminal → trip moves to `SETTLED`.
+
+### Flow E: Dashboard & Profile
+1. Signed-in user opens `/my-trips`: sees hosted trips, joined trips, and sent join requests with spots left, per-person estimates, pending-request counts, and host reputation. Requires only a session (verified users see full actions; unverified users see browse-only context).
+2. User opens `/profile` to review reputation bars, trip history, revealed ratings, and — for host/admin/self — the `unresolved_recorded` Audit View.

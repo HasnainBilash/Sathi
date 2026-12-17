@@ -59,7 +59,24 @@ npm run seed              # seeds verified, unverified, pending KYC, and admin a
 npm run dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000).
+Open [http://localhost:3100](http://localhost:3100) (this checkout's dev server; if you use another port, update `NEXTAUTH_URL` in `.env` and restart).
+
+## Demo Accounts & Presentation
+
+`npm run seed` recreates the demo database from scratch. Every account uses the password below, so you can switch users instantly during a presentation. See [docs/DEMO_ACCOUNTS.md](docs/DEMO_ACCOUNTS.md) for the full trip/account map and a 20-minute script.
+
+| Account | Email | Password | Role / demo |
+|---|---|---|---|
+| Tanvir Ahmed | `tanvir@sathi.travel` | `sathi123` | Verified host — Sajek, Srimangal, Bandarban |
+| Nusrat Jahan | `nusrat@sathi.travel` | `sathi123` | Verified plus — Cox's Bazar, Kuakata, Srimangal moderator |
+| Farhana Islam | `farhana@sathi.travel` | `sathi123` | Verified free — pending Sajek request, add proposals |
+| Sadia Islam | `sadia@sathi.travel` | `sathi123` | Verified plus — Saint Martin pending request, Bandarban ratings |
+| Ayesha Khan | `ayesha@sathi.travel` | `sathi123` | Verified free host — women-only Saint Martin trip |
+| Rakib Hasan | `rakib@sathi.travel` | `sathi123` | Unverified — browse-only / KYC gate |
+| Karim Uddin | `karim@sathi.travel` | `sathi123` | Pending KYC — `/admin/kyc` queue |
+| Sathi Admin | `admin@sathi.travel` | `admin123` | Admin — KYC, disputes, reports |
+
+Demo credentials are for local presentations only. Never use them in production.
 
 ## Verification Commands
 
@@ -73,6 +90,7 @@ npm run build
 
 ## Documentation
 
+- [docs/DEMO_ACCOUNTS.md](docs/DEMO_ACCOUNTS.md) — Demo credentials, seeded trips, and a 20-minute presentation script
 - [docs/PROJECT_SUMMARY.md](docs/PROJECT_SUMMARY.md) — One-page presentation summary
 - [docs/TESTING_GUIDE.md](docs/TESTING_GUIDE.md) — Full automated & manual testing checklist (with seeded accounts)
 - [docs/IMPLEMENTATION_PLAN.md](docs/IMPLEMENTATION_PLAN.md) — Phased roadmap & completion status

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState, useCallback } from "react";
-import { useParams, useRouter } from "next/navigation";
+import { useRouter } from "next/navigation";
 import { useSession } from "next-auth/react";
 import Link from "next/link";
 import {
@@ -16,6 +16,7 @@ import {
   UserMinus,
   Crown,
 } from "lucide-react";
+import { useRouteId } from "@/lib/useRouteId";
 import PlanAndCostsTab, {
   type WorkspaceAddRequest,
   type WorkspaceLineItem,
@@ -85,7 +86,7 @@ interface TripDetail {
 }
 
 export default function TripDetailPage() {
-  const params = useParams<{ id: string }>();
+  const tripId = useRouteId(/\/trips\/([^/]+)(?:\/manifest)?$/);
   const router = useRouter();
   const { data: session } = useSession();
   const [trip, setTrip] = useState<TripDetail | null>(null);
@@ -98,7 +99,7 @@ export default function TripDetailPage() {
   const [activeTab, setActiveTab] = useState<"plan" | "ledger" | "ratings">("plan");
 
   const loadTrip = useCallback(async () => {
-    const res = await fetch(`/api/trips/${params.id}`);
+    const res = await fetch(`/api/trips/${tripId}?t=${Date.now()}`, { cache: "no-store" });
     const data = await res.json();
     if (!res.ok) {
       setError(data.error || "Unable to load trip");
@@ -107,11 +108,11 @@ export default function TripDetailPage() {
     }
     setTrip(data.trip);
     setLoading(false);
-  }, [params.id]);
+  }, [tripId]);
 
   useEffect(() => {
     const controller = new AbortController();
-    fetch(`/api/trips/${params.id}`, { signal: controller.signal })
+    fetch(`/api/trips/${tripId}?t=${Date.now()}`, { signal: controller.signal, cache: "no-store" })
       .then(async (res) => ({ ok: res.ok, data: await res.json() }))
       .then(({ ok, data }) => {
         if (!ok) setError(data.error || "Unable to load trip");
@@ -120,12 +121,12 @@ export default function TripDetailPage() {
       })
       .catch(() => setLoading(false));
     return () => controller.abort();
-  }, [params.id]);
+  }, [tripId]);
 
   const handleJoinRequest = async (e: React.FormEvent) => {
     e.preventDefault();
     setActionMsg("");
-    const res = await fetch(`/api/trips/${params.id}/join-requests`, {
+    const res = await fetch(`/api/trips/${tripId}/join-requests`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ introMessage }),
@@ -144,7 +145,7 @@ export default function TripDetailPage() {
     decision: "accept" | "reject"
   ) => {
     setActionMsg("");
-    const res = await fetch(`/api/trips/${params.id}/join-requests/${reqId}`, {
+    const res = await fetch(`/api/trips/${tripId}/join-requests/${reqId}`, {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ decision }),
@@ -163,7 +164,7 @@ export default function TripDetailPage() {
     forceDefaultShare = false
   ) => {
     setActionMsg("");
-    const res = await fetch(`/api/trips/${params.id}/transition`, {
+    const res = await fetch(`/api/trips/${tripId}/transition`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
@@ -193,7 +194,7 @@ export default function TripDetailPage() {
     action: "promote_moderator" | "demote_member" | "kick" | "depart_mid_trip"
   ) => {
     setActionMsg("");
-    const res = await fetch(`/api/trips/${params.id}/members/${userId}`, {
+    const res = await fetch(`/api/trips/${tripId}/members/${userId}`, {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ action }),
@@ -209,7 +210,7 @@ export default function TripDetailPage() {
 
   const handleLeave = async () => {
     setActionMsg("");
-    const res = await fetch(`/api/trips/${params.id}/leave`, {
+    const res = await fetch(`/api/trips/${tripId}/leave`, {
       method: "POST",
     });
     const data = await res.json();

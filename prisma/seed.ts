@@ -86,6 +86,36 @@ async function main() {
     },
   });
 
+  const sadia = await prisma.user.create({
+    data: {
+      fullName: "Sadia Islam",
+      email: "sadia@sathi.travel",
+      phone: "+880****0006",
+      phoneVerifiedAt: now,
+      passwordHash: userPassword,
+      role: "user",
+      gender: "female",
+      kycStatus: "verified",
+      kycVerifiedAt: now,
+      subscriptionTier: "plus",
+    },
+  });
+
+  const ayesha = await prisma.user.create({
+    data: {
+      fullName: "Ayesha Khan",
+      email: "ayesha@sathi.travel",
+      phone: "+880****0007",
+      phoneVerifiedAt: now,
+      passwordHash: userPassword,
+      role: "user",
+      gender: "female",
+      kycStatus: "verified",
+      kycVerifiedAt: now,
+      subscriptionTier: "free",
+    },
+  });
+
   const rakib = await prisma.user.create({
     data: {
       fullName: "Rakib Hasan",
@@ -293,6 +323,80 @@ async function main() {
         estimatedTotal: 3000,
         note: "Optional activity — members can vote individual if skipping.",
       },
+      status: "pending",
+    },
+  });
+
+  // ─── Trip 2b: Saint Martin (Published, Women-Only, Pending Request) ─
+  const saintMartinTrip = await prisma.trip.create({
+    data: {
+      hostId: ayesha.id,
+      title: "Saint Martin Island Day Trip",
+      destination: ["Saint Martin", "Narikara"],
+      startDate: new Date("2027-01-10"),
+      endDate: new Date("2027-01-11"),
+      maxMembers: 6,
+      budgetMin: 6000,
+      budgetMax: 9000,
+      genderPreference: "women_only",
+      status: "published",
+      joinDeadline: new Date("2027-01-05T18:00:00Z"),
+      publishedAt: now,
+    },
+  });
+
+  await prisma.tripMember.create({
+    data: { tripId: saintMartinTrip.id, userId: ayesha.id, role: "host" },
+  });
+
+  await prisma.lineItem.create({
+    data: {
+      tripId: saintMartinTrip.id,
+      title: "Saint Martin Ferry (Chattala ↔ Island)",
+      description: "Speed ferry for a full-day island trip",
+      category: "transport",
+      dayNumber: 1,
+      estimatedTotal: 4000,
+      status: "approved",
+      createdBy: ayesha.id,
+      approvedBy: ayesha.id,
+    },
+  });
+
+  await prisma.lineItem.create({
+    data: {
+      tripId: saintMartinTrip.id,
+      title: "Beach Day & Snorkeling",
+      description: "Guided beach time and gear rental",
+      category: "activity",
+      dayNumber: 1,
+      estimatedTotal: 2500,
+      status: "approved",
+      createdBy: ayesha.id,
+      approvedBy: ayesha.id,
+    },
+  });
+
+  await prisma.lineItem.create({
+    data: {
+      tripId: saintMartinTrip.id,
+      title: "Island Lunch",
+      description: "Group lunch at a beach-side restaurant",
+      category: "food",
+      dayNumber: 1,
+      estimatedTotal: 1800,
+      status: "approved",
+      createdBy: ayesha.id,
+      approvedBy: ayesha.id,
+    },
+  });
+
+  await prisma.joinRequest.create({
+    data: {
+      tripId: saintMartinTrip.id,
+      userId: sadia.id,
+      introMessage:
+        "Hi Ayesha! I'm a verified plus member and have done several island day trips. I can split the ferry and lunch evenly.",
       status: "pending",
     },
   });
@@ -512,6 +616,10 @@ async function main() {
     ],
   });
 
+  await prisma.tripMember.create({
+    data: { tripId: bandarbanTrip.id, userId: sadia.id, role: "member" },
+  });
+
   await prisma.tripRating.createMany({
     data: [
       { tripId: bandarbanTrip.id, raterId: tanvir.id, rateeId: nusrat.id, reliability: 5, communication: 5, punctuality: 5, overall: 5, note: "Always on time and super organized with receipts!" },
@@ -520,6 +628,15 @@ async function main() {
       { tripId: bandarbanTrip.id, raterId: nusrat.id, rateeId: farhana.id, reliability: 5, communication: 5, punctuality: 5, overall: 5, note: "Would happily travel again!" },
       { tripId: bandarbanTrip.id, raterId: farhana.id, rateeId: tanvir.id, reliability: 4, communication: 5, punctuality: 5, overall: 5, note: "Clear itinerary and transparent budgeting." },
       { tripId: bandarbanTrip.id, raterId: farhana.id, rateeId: nusrat.id, reliability: 5, communication: 5, punctuality: 5, overall: 5, note: "Best co-traveler for keeping expenses logged." },
+    ],
+  });
+
+  await prisma.tripRating.createMany({
+    data: [
+      { tripId: bandarbanTrip.id, raterId: tanvir.id, rateeId: sadia.id, reliability: 5, communication: 5, punctuality: 5, overall: 5, note: "Sadia kept the group moving and the receipts in order." },
+      { tripId: bandarbanTrip.id, raterId: nusrat.id, rateeId: sadia.id, reliability: 5, communication: 4, punctuality: 5, overall: 5, note: "Great at spotting the best local food." },
+      { tripId: bandarbanTrip.id, raterId: sadia.id, rateeId: tanvir.id, reliability: 5, communication: 5, punctuality: 4, overall: 5, note: "Clear planning and calm logistics." },
+      { tripId: bandarbanTrip.id, raterId: sadia.id, rateeId: nusrat.id, reliability: 5, communication: 5, punctuality: 5, overall: 5, note: "Wonderful co-traveler; would join again." },
     ],
   });
 
@@ -549,12 +666,142 @@ async function main() {
     ],
   });
 
+  // ─── Trip 5: Kuakata (Completed + Fully Settled, Zero-Sum Demo) ─
+  const kuakataTrip = await prisma.trip.create({
+    data: {
+      hostId: nusrat.id,
+      title: "Kuakata Sunrise & Southern Beach",
+      destination: ["Kuakata", "Korushola"],
+      startDate: new Date("2026-12-05"),
+      endDate: new Date("2026-12-07"),
+      maxMembers: 4,
+      budgetMin: 4000,
+      budgetMax: 6000,
+      genderPreference: "mixed",
+      status: "completed",
+      joinDeadline: new Date("2026-12-01T18:00:00Z"),
+      publishedAt: new Date("2026-11-20T10:00:00Z"),
+      lockedAt: new Date("2026-12-01T19:00:00Z"),
+      completedAt: new Date("2026-12-10T12:00:00Z"),
+    },
+  });
+
+  await prisma.tripMember.createMany({
+    data: [
+      { tripId: kuakataTrip.id, userId: nusrat.id, role: "host", joinedAt: new Date("2026-11-21T10:00:00Z") },
+      { tripId: kuakataTrip.id, userId: farhana.id, role: "member", joinedAt: new Date("2026-11-22T10:00:00Z") },
+      { tripId: kuakataTrip.id, userId: tanvir.id, role: "member", joinedAt: new Date("2026-11-23T10:00:00Z") },
+    ],
+  });
+
+  const kBus = await prisma.lineItem.create({
+    data: {
+      tripId: kuakataTrip.id,
+      title: "AC Bus (Dhaka ↔ Kuakata)",
+      category: "transport",
+      dayNumber: 1,
+      estimatedTotal: 6000,
+      actualTotal: 6000,
+      status: "locked",
+      createdBy: nusrat.id,
+      approvedBy: nusrat.id,
+    },
+  });
+
+  const kLunch = await prisma.lineItem.create({
+    data: {
+      tripId: kuakataTrip.id,
+      title: "Beach Lunch & Snacks",
+      category: "food",
+      dayNumber: 2,
+      estimatedTotal: 2100,
+      actualTotal: 2100,
+      status: "locked",
+      createdBy: farhana.id,
+      approvedBy: nusrat.id,
+    },
+  });
+
+  await prisma.lineItemParticipation.createMany({
+    data: [
+      { lineItemId: kBus.id, userId: nusrat.id, mode: "share" },
+      { lineItemId: kBus.id, userId: farhana.id, mode: "share" },
+      { lineItemId: kBus.id, userId: tanvir.id, mode: "share" },
+      { lineItemId: kLunch.id, userId: nusrat.id, mode: "share" },
+      { lineItemId: kLunch.id, userId: farhana.id, mode: "share" },
+      { lineItemId: kLunch.id, userId: tanvir.id, mode: "share" },
+    ],
+  });
+
+  const kBusNotice = await prisma.paymentNotice.create({
+    data: {
+      tripId: kuakataTrip.id,
+      noticeType: "expense",
+      payerId: nusrat.id,
+      amount: 6000,
+      paidAt: new Date("2026-12-02T10:00:00Z"),
+      evidenceType: "transaction_id",
+      transactionId: "BKA7712096",
+      note: "Booked and paid the AC bus round trip.",
+      status: "acknowledged",
+      deadlineAt: new Date("2026-12-04T18:00:00Z"),
+    },
+  });
+  await prisma.lineItemPayment.create({
+    data: { lineItemId: kBus.id, noticeId: kBusNotice.id, allocatedAmount: 6000 },
+  });
+  await prisma.noticeEvent.createMany({
+    data: [
+      { noticeId: kBusNotice.id, actorId: nusrat.id, eventType: "created", note: "bKash TrxID BKA7712096" },
+      { noticeId: kBusNotice.id, actorId: farhana.id, eventType: "acknowledged" },
+      { noticeId: kBusNotice.id, actorId: tanvir.id, eventType: "acknowledged" },
+    ],
+  });
+
+  const kLunchNotice = await prisma.paymentNotice.create({
+    data: {
+      tripId: kuakataTrip.id,
+      noticeType: "expense",
+      payerId: farhana.id,
+      amount: 2100,
+      paidAt: new Date("2026-12-06T13:00:00Z"),
+      evidenceType: "transaction_id",
+      transactionId: "NGD7712204",
+      note: "Paid beach lunch and snacks for the group.",
+      status: "acknowledged",
+      deadlineAt: new Date("2026-12-08T18:00:00Z"),
+    },
+  });
+  await prisma.lineItemPayment.create({
+    data: { lineItemId: kLunch.id, noticeId: kLunchNotice.id, allocatedAmount: 2100 },
+  });
+  await prisma.noticeEvent.createMany({
+    data: [
+      { noticeId: kLunchNotice.id, actorId: farhana.id, eventType: "created", note: "Nagad TrxID NGD7712204" },
+      { noticeId: kLunchNotice.id, actorId: nusrat.id, eventType: "acknowledged" },
+      { noticeId: kLunchNotice.id, actorId: tanvir.id, eventType: "acknowledged" },
+    ],
+  });
+
+  await prisma.tripRating.createMany({
+    data: [
+      { tripId: kuakataTrip.id, raterId: nusrat.id, rateeId: farhana.id, reliability: 5, communication: 5, punctuality: 5, overall: 5, note: "Great company and a perfectly organized beach day." },
+      { tripId: kuakataTrip.id, raterId: nusrat.id, rateeId: tanvir.id, reliability: 5, communication: 4, punctuality: 5, overall: 5, note: "Reliable and easy to plan around." },
+      { tripId: kuakataTrip.id, raterId: farhana.id, rateeId: nusrat.id, reliability: 5, communication: 5, punctuality: 5, overall: 5, note: "Sunrise trip was flawlessly hosted." },
+      { tripId: kuakataTrip.id, raterId: farhana.id, rateeId: tanvir.id, reliability: 5, communication: 5, punctuality: 5, overall: 5, note: "Good humor throughout the drive." },
+      { tripId: kuakataTrip.id, raterId: tanvir.id, rateeId: nusrat.id, reliability: 5, communication: 5, punctuality: 5, overall: 5, note: "Smooth logistics and clear communication." },
+      { tripId: kuakataTrip.id, raterId: tanvir.id, rateeId: farhana.id, reliability: 5, communication: 5, punctuality: 5, overall: 5, note: "Lunch and company made the trip." },
+    ],
+  });
+
   // ─── Reputation Records ────────────────────────────────────────────
   await prisma.userReputation.createMany({
     data: [
       { userId: tanvir.id, tripsCompleted: 5, tripsHosted: 4, avgRating: 4.9, disputesLostAsPayer: 0, disputesLostAsDisputer: 0 },
       { userId: nusrat.id, tripsCompleted: 3, tripsHosted: 1, avgRating: 5.0, disputesLostAsPayer: 0, disputesLostAsDisputer: 0 },
       { userId: farhana.id, tripsCompleted: 2, tripsHosted: 0, avgRating: 5.0, disputesLostAsPayer: 0, disputesLostAsDisputer: 0 },
+      { userId: sadia.id, tripsCompleted: 1, tripsHosted: 0, avgRating: 5.0, disputesLostAsPayer: 0, disputesLostAsDisputer: 0 },
+      { userId: ayesha.id, tripsCompleted: 0, tripsHosted: 0, avgRating: 0 },
       { userId: rakib.id, tripsCompleted: 0, tripsHosted: 0, avgRating: 0 },
       { userId: karim.id, tripsCompleted: 0, tripsHosted: 0, avgRating: 0 },
       { userId: admin.id, tripsCompleted: 0, tripsHosted: 0, avgRating: 0 },
@@ -587,6 +834,8 @@ async function main() {
   console.log("  Verified Host:     tanvir@sathi.travel  / sathi123  (free tier)");
   console.log("  Verified Traveler: nusrat@sathi.travel  / sathi123  (plus tier)");
   console.log("  Verified Traveler: farhana@sathi.travel / sathi123  (free tier)");
+  console.log("  Verified Traveler: sadia@sathi.travel   / sathi123  (plus tier, pending request)");
+  console.log("  Verified Host:     ayesha@sathi.travel  / sathi123  (women-only host)");
   console.log("  Unverified User:   rakib@sathi.travel   / sathi123  (browse-only demo)");
   console.log("  Pending KYC User:  karim@sathi.travel   / sathi123  (in /admin/kyc)");
   console.log("  Admin Reviewer:    admin@sathi.travel   / admin123  (KYC, Disputes & Reports)");

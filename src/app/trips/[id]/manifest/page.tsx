@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { useParams } from "next/navigation";
+import { useRouteId } from "@/lib/useRouteId";
 import Link from "next/link";
 import { ShieldCheck, FileText, Phone } from "lucide-react";
 
@@ -23,13 +23,13 @@ interface ManifestData {
 }
 
 export default function TripManifestPage() {
-  const params = useParams<{ id: string }>();
+  const tripId = useRouteId(/\/trips\/([^/]+)(?:\/manifest)?$/);
   const [manifest, setManifest] = useState<ManifestData | null>(null);
   const [error, setError] = useState("");
 
   useEffect(() => {
     const controller = new AbortController();
-    fetch(`/api/trips/${params.id}/manifest`, { signal: controller.signal })
+    fetch(`/api/trips/${tripId}/manifest`, { signal: controller.signal })
       .then(async (res) => ({ ok: res.ok, data: await res.json() }))
       .then(({ ok, data }) => {
         if (!ok) setError(data.error || "Unable to load manifest");
@@ -37,7 +37,7 @@ export default function TripManifestPage() {
       })
       .catch(() => setError("Failed to fetch manifest"));
     return () => controller.abort();
-  }, [params.id]);
+  }, [tripId]);
 
   if (error) {
     return (
@@ -45,7 +45,7 @@ export default function TripManifestPage() {
         <div className="bg-white rounded-3xl border border-stone-200 p-8 text-center max-w-md">
           <p className="text-sm font-semibold text-rose-700">{error}</p>
           <Link
-            href={`/trips/${params.id}`}
+            href={`/trips/${tripId}`}
             className="inline-block mt-4 text-xs font-bold text-[#155e39] underline"
           >
             ← Back to Trip

@@ -45,10 +45,24 @@ Organizing group trips in Bangladesh usually happens across scattered WhatsApp/F
 
 ---
 
-## 5. Current Status
+## 5. Presentation Hardening (2026-12-17)
+
+- **Brand & shells:** new gradient logo, redesigned Navbar/footer, and a rewritten home page with a live cost calculator, 4-step flow, destinations, and trust section. Login now has an 8-account demo grid and switches users cleanly.
+- **Workspaces:** `/my-trips` dashboard (hosted/joined/sent requests with spots left and per-person estimates) and `/profile` (reputation bars, travel history, revealed ratings, and the `unresolved_recorded` Audit View).
+- **Cost engine fix:** individual budgets are deducted before the remainder is split among sharers, so every line item sums to its effective total. Added regression tests for mixed share/individual budgets, full individual coverage, and over-budget scaling.
+- **Ledger clarity:** the settlement card now shows total share, total paid, and outstanding balance, with a note that only acknowledged/resolved expenses count as paid. Kuakata is the clean zero-sum example; Srimangal intentionally shows ৳6,501 outstanding while its host-involved dispute is escalated.
+- **Demo data:** 8 accounts and 6 trips covering published, forming, locked, and completed states; women-only trips; pending join requests; versioned line items; add-on requests; disputes; ratings; and a fully settled trip.
+- **UX fixes:** trip detail refetches with a cache-busted request after accept/reject/actions so status and member lists update immediately; login demo accounts sign out before switching; temporary debug code removed.
+
+### Demo guide
+
+See [DEMO_ACCOUNTS.md](DEMO_ACCOUNTS.md) for credentials, the seeded trip map, a 20-minute presentation script, and troubleshooting notes.
+
+## 6. Current Status
 - **All 6 planned phases implemented** and verified:
   - `npx tsc --noEmit` — **0 errors**
-  - `npm test` — **6/6 test files, 21/21 tests passing**
+  - `npm test` — **6/6 test files, 23/23 tests passing**
   - `npm run build` — **27/27 static pages + all dynamic API routes built cleanly**
   - Live HTTP smoke test — all core pages return `200`, all protected/cron APIs return `401` when unauthenticated
+- **Demo dataset:** 8 users, 6 trips (published/forming/locked/completed), 10 Bandarban ratings, pending KYC, and an escalated dispute.
 - **Next steps before public launch:** Configure production secrets (`NEXTAUTH_SECRET`, `KYC_HASH_SECRET`, `KYC_ENCRYPTION_KEY`, `CRON_SECRET`, `GEMINI_API_KEY`), wire S3/R2 object storage for KYC & receipt uploads, connect a bKash/Nagad/SSLCommerz gateway for `Plus`/`Pro` billing, and schedule the two cron endpoints.

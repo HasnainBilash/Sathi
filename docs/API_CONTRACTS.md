@@ -1,6 +1,6 @@
 # API Contracts — TripTrust (Sathi)
 
-> **Last Updated:** 2026-12-13  
+> **Last Updated:** 2026-12-17
 > **Convention:** Next.js App Router Route Handlers (`/api/...`), JSON responses, standard HTTP status codes (`401` unauthenticated, `403` unverified/forbidden, `409` invalid state transition, `429` AI credit limit reached).
 
 ---
@@ -15,6 +15,7 @@
 - `GET /api/trips` — Public/unverified browse. Supports filters: `destination`, `startDate`, `endDate`, `minBudget`, `maxBudget`, `gender`, `minHostRating`. Returns redacted cards for unverified users.
 - `POST /api/trips` — **Requires Verified KYC.** Creates `DRAFT` trip. Enforces subscription tier active-trip cap (`free`: 2, `plus`: 6, `pro`: unlimited; returns `403 ACTIVE_TRIP_LIMIT_REACHED`).
 - `GET /api/trips/[id]` — Returns summary for verified non-members; full plan + ledger for active members.
+- `GET /api/my-trips` — Authenticated dashboard for the signed-in user. Returns `hostedTrips`, `joinedTrips`, and `sentRequests` with `spotsLeft`, `estimatedPerPerson`, `pendingJoinRequests`, and creator reputation. Requires only a session (not verified KYC).
 - `PATCH /api/trips/[id]` — Host only. Update basic info (`DRAFT`/`PUBLISHED`/`FORMING`).
 - `POST /api/trips/[id]/transition` — Host only. Execute state transition (`publish`, `lock`, `start`, `complete`, `cancel`) with precondition checks inside `$transaction`.
 - `GET /api/trips/[id]/manifest` — Active members only (`LOCKED`+). Returns shareable manifest JSON.
@@ -33,12 +34,14 @@
 - `POST /api/trips/[id]/add-requests` — Member. Propose new item or edit.
 - `PATCH /api/trips/[id]/add-requests/[reqId]` — Host/Mod. `approve` or `reject`.
 - `GET /api/trips/[id]/costs` — Returns deterministic per-member shares, Taka rounding, and savings summary.
+  Individual-budget rule: each member's `individual` amount is deducted from the line item before the remainder is split among `share` participants. Every item's shares sum to its `effectiveTotal`; voided participations are excluded.
 
 ## 5. Payment Notices, Disputes & Settlement
 - `GET /api/trips/[id]/notices` — Active member. Lists payment notices with linked `line_item_payments` and immutable `events` timeline.
 - `POST /api/trips/[id]/notices` — Active member. Create `expense` (with `line_item_payments` allocations) or `settlement` notice.
 - `POST /api/trips/[id]/notices/[noticeId]/events` — Active member / Host / Mod. Append `acknowledged`, `disputed` (note required), `withdrawn`, `resolution_upheld`, or `resolution_rejected` inside `SELECT ... FOR UPDATE` transaction.
 - `GET /api/trips/[id]/settlement` — Returns `net[user]` and minimum-transaction settlement instructions.
+  Nets include only `acknowledged` / `resolved` expense notices. Disputed, pending, or unlogged expenses stay outstanding, so nets may not sum to `৳0`; the UI shows the outstanding balance and transfers only settle confirmed balances.
 
 ## 6. Reputation, Safety & AI
 - `GET /api/trips/[id]/ratings` — Active member. Returns blind-window status, submission counts, peers, own submitted ratings, and revealed ratings (once all members submit or 7 days pass).
